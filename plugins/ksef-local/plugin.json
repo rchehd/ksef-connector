@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ksef-local",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Read incoming and outgoing KSeF invoices with credentials stored on your computer.",
   "extensions": {
     "com.openai": {
@@ -9,7 +9,7 @@
         "displayName": "KSeF Local",
         "shortDescription": "Read KSeF invoices locally",
         "category": "Productivity",
-        "defaultPrompt": "Check my local KSeF connection."
+        "defaultPrompt": "Open the local KSeF certificate setup wizard."
       }
     }
   }

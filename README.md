@@ -12,7 +12,17 @@ codex plugin add ksef-local@ksef-connector
 codex plugin marketplace list
 ```
 
-Use the marketplace root shown by the last command as `<marketplace-root>`. Configure a dedicated token with only `przeglądanie faktur` for the chosen NIP. The default is TEST. For DEMO or PROD, switch `--environment` to `demo` or `production` and use credentials issued in that environment.
+### Connect with a certificate from Codex
+
+1. In a **local** Codex session, ask **Open the local KSeF setup wizard**. Confirm the MCP tool call if Codex asks, then open the returned link in the browser on this same computer. The link expires after 10 minutes.
+2. Select your KSeF environment, enter the company's 10-digit NIP, then choose the certificate `.crt` and matching encrypted private key `.key`. Use a KSeF **type 1** certificate issued for **Uwierzytelnienie w systemie KSeF**. [KSeF certificate guide](https://ksef.podatki.gov.pl/informacje-ogolne-ksef-20/certyfikaty-ksef/)
+3. Enter the private key password on the local page and select **Check connection and save**. The wizard checks the file pair and asks KSeF for invoice read access before saving. Codex will use the saved configuration on its next KSeF call.
+
+The form runs on `127.0.0.1`. It saves the encrypted private key and certificate in your user directory and puts the password in the system password store. Keep that store available for Codex to read the key. KSeF receives the signed authentication request. Open the setup wizard again to replace an expiring certificate. On Linux, the wizard uses the desktop session's Secret Service, such as GNOME Keyring.
+
+### Connect with a token from the terminal
+
+Use the marketplace root shown by `codex plugin marketplace list` as `<marketplace-root>`. Configure a dedicated token with only `przeglądanie faktur` for the chosen NIP. The default is TEST. For DEMO or PROD, switch `--environment` to `demo` or `production` and use credentials issued in that environment.
 
 ```bash
 uv run --no-project --python ">=3.12" python "<marketplace-root>/plugins/ksef-local/ksef_config.py" configure --environment test

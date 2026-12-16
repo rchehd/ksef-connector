@@ -12,5 +12,7 @@ __pycache__/
 *.py[cod]
 *.pem
 *.key
+*.crt
+*.cer
 *.p12
 *.pfx

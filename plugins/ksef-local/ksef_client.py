@@ -14,7 +14,8 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-from ksef_config import Credentials, ENVIRONMENTS
+from ksef_certificate import sign_auth_request
+from ksef_config import CertificateCredentials, Credentials, ENVIRONMENTS
 
 
 MAX_RESPONSE_BYTES = 5 * 1024 * 1024
@@ -61,7 +62,9 @@ class SessionToken:
 
 
 class KsefClient:
-    def __init__(self, credentials: Credentials, *, transport: httpx.BaseTransport | None = None):
+    def __init__(
+        self, credentials: Credentials | CertificateCredentials, *, transport: httpx.BaseTransport | None = None,
+    ):
         self.credentials = credentials
         self.http = httpx.Client(
             base_url=ENVIRONMENTS[credentials.environment],
@@ -80,13 +83,15 @@ class KsefClient:
     def _request(
         self, method: str, path: str, *, token: str | None = None,
         body: dict[str, Any] | None = None, params: dict[str, Any] | None = None,
-        accept: str = "application/json",
+        accept: str = "application/json", xml: bytes | None = None,
     ) -> bytes:
         headers = {"Accept": accept, "Accept-Encoding": "identity"}
         if token:
             headers["Authorization"] = f"Bearer {token}"
+        if xml is not None:
+            headers["Content-Type"] = "application/xml"
         try:
-            with self.http.stream(method, path, headers=headers, json=body, params=params) as response:
+            with self.http.stream(method, path, headers=headers, json=body, content=xml, params=params) as response:
                 content = bytearray()
                 for chunk in response.iter_bytes(chunk_size=65536):
                     if len(content) + len(chunk) > MAX_RESPONSE_BYTES:
@@ -114,7 +119,7 @@ class KsefClient:
         except (json.JSONDecodeError, UnicodeDecodeError):
             raise KsefError("KSeF returned an invalid JSON response.") from None
 
-    def _init_authentication(self) -> dict[str, Any]:
+    def _init_token_authentication(self, credentials: Credentials) -> dict[str, Any]:
         now = datetime.now(UTC)
         certificates = self._json("GET", "security/public-key-certificates")
         eligible = (
@@ -135,7 +140,7 @@ class KsefClient:
             raise KsefError("KSeF did not publish a current RSA token encryption certificate.")
 
         challenge = self._json("POST", "auth/challenge")
-        plaintext = f"{self.credentials.token}|{challenge['timestampMs']}".encode()
+        plaintext = f"{credentials.token}|{challenge['timestampMs']}".encode()
         try:
             encrypted = key.encrypt(plaintext, padding.OAEP(
                 mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None
@@ -144,18 +149,26 @@ class KsefClient:
             raise KsefError("The token cannot be encrypted with the current KSeF certificate.") from None
         return self._json("POST", "auth/ksef-token", body={
             "challenge": challenge["challenge"],
-            "contextIdentifier": {"type": "Nip", "value": self.credentials.nip},
+            "contextIdentifier": {"type": "Nip", "value": credentials.nip},
             "encryptedToken": base64.b64encode(encrypted).decode("ascii"),
             "publicKeyId": entry["publicKeyId"],
         })
 
-    def _login(self) -> None:
+    def _init_authentication(self) -> dict[str, Any]:
+        credentials = self.credentials
+        if isinstance(credentials, CertificateCredentials):
+            challenge = self._json("POST", "auth/challenge")
+            signed = sign_auth_request(credentials, challenge["challenge"])
+            return self._json("POST", "auth/xades-signature", xml=signed)
         try:
-            init = self._init_authentication()
+            return self._init_token_authentication(credentials)
         except KsefError as error:
             if 21470 not in error.codes:
                 raise
-            init = self._init_authentication()
+            return self._init_token_authentication(credentials)
+
+    def _login(self) -> None:
+        init = self._init_authentication()
         reference = init["referenceNumber"]
         if not REFERENCE_NUMBER.fullmatch(reference):
             raise KsefError("KSeF returned an invalid authentication reference.")
@@ -167,7 +180,7 @@ class KsefClient:
             if status == 200:
                 break
             if status != 100:
-                raise KsefError(f"KSeF authentication failed (status {int(status)}). Check the token and its context.")
+                raise KsefError(f"KSeF authentication failed (status {int(status)}). Check the credentials and NIP.")
             if monotonic() + delay >= deadline:
                 raise KsefError("KSeF authentication is still pending. Try again later.")
             sleep(delay)
