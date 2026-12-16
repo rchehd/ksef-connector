@@ -4,12 +4,11 @@ A read-only MCP connector for Poland’s KSeF 2.0. KSeF Local runs on the comput
 
 ## Install KSeF Local in Codex
 
-You need Codex CLI, Python 3.12 or later, `uv` on your `PATH`, and Git credentials with read access to this private repository. On first launch `uv` installs the locked Python packages from PyPI.
+You need Codex and Git credentials with read access to this private repository. The `marketplace-go` branch contains the release package built by GitHub Actions. Codex launches its binary for Windows x64, macOS Apple Silicon or Intel, or Linux x64. The package includes all four builds and selects the executable for your computer on launch. Your computer needs no Go, Python, or `uv` installation for this version.
 
 ```bash
-codex plugin marketplace add https://github.com/rchehd/ksef-connector.git --ref main
+codex plugin marketplace add https://github.com/rchehd/ksef-connector.git --ref marketplace-go
 codex plugin add ksef-local@ksef-connector
-codex plugin marketplace list
 ```
 
 ### Connect with a certificate from Codex
@@ -18,14 +17,14 @@ codex plugin marketplace list
 2. Select your KSeF environment, enter the company's 10-digit NIP, then choose the certificate `.crt` and matching encrypted private key `.key`. Use a KSeF **type 1** certificate issued for **Uwierzytelnienie w systemie KSeF**. [KSeF certificate guide](https://ksef.podatki.gov.pl/informacje-ogolne-ksef-20/certyfikaty-ksef/)
 3. Enter the private key password on the local page and select **Check connection and save**. The wizard checks the file pair and asks KSeF for invoice read access before saving. Codex will use the saved configuration on its next KSeF call.
 
-The form runs on `127.0.0.1`. It saves the encrypted private key and certificate in your user directory and puts the password in the system password store. Keep that store available for Codex to read the key. KSeF receives the signed authentication request. Open the setup wizard again to replace an expiring certificate. On Linux, the wizard uses the desktop session's Secret Service, such as GNOME Keyring.
+The form runs on `127.0.0.1`. It accepts encrypted PKCS#8 private keys in PEM or DER format. It saves the encrypted private key and certificate in your user directory and puts the password in the system password store. Keep that store available for Codex to read the key. KSeF receives the signed authentication request. Open the setup wizard again to replace an expiring certificate. On Linux, the wizard uses the desktop session's Secret Service, such as GNOME Keyring.
 
-### Connect with a token from the terminal
+### Use an existing token or the Python development version
 
-Use the marketplace root shown by `codex plugin marketplace list` as `<marketplace-root>`. Configure a dedicated token with only `przeglądanie faktur` for the chosen NIP. The default is TEST. For DEMO or PROD, switch `--environment` to `demo` or `production` and use credentials issued in that environment.
+The Go release can read an existing token from `~/.ksef-connector/credentials.json`. The Python configuration utility in a source checkout can still configure or clear a token. Running that development utility requires `uv` and Python 3.12 or later. Configure a dedicated token with only `przeglądanie faktur` for the chosen NIP. The default is TEST. For DEMO or PROD, switch `--environment` to `demo` or `production` and use credentials issued in that environment.
 
 ```bash
-uv run --no-project --python ">=3.12" python "<marketplace-root>/plugins/ksef-local/ksef_config.py" configure --environment test
+uv run --locked --project plugins/ksef-local python plugins/ksef-local/ksef_config.py configure --environment test
 ```
 
 The setup prompts for NIP and hides the token input. The file `~/.ksef-connector/credentials.json` is local plaintext protected with owner-only permissions on POSIX. On Windows it inherits the permissions of your user directory. Keep it outside synced folders and Git. The connector keeps KSeF access and refresh tokens in memory and sends the encrypted credential only to the official endpoint for the configured environment. It returns selected invoice fields to Codex for use in the conversation.
@@ -60,6 +59,13 @@ Verified end to end with Dot delegating to a local Codex thread and calling the 
 ## Run local tests
 
 ```bash
+go build -o /tmp/ksef-connector ./plugins/ksef-local
+KSEF_SMOKE_BINARY=/tmp/ksef-connector go test ./...
+```
+
+The smoke test launches the built binary over stdio, checks the tool list, and opens the local setup page using an isolated configuration.
+
+```bash
 PYTHONPATH=plugins/ksef-local uv run --locked --project plugins/ksef-local python -m unittest discover -s tests -v
 ```
 
@@ -83,3 +89,9 @@ For a test host that terminates HTTPS and sets `PORT`, run the synthetic server 
 Run `uv run --locked python demo_server.py --sample-event` to print the planned `invoice.received` payload. This local command prints JSON. Subscription registration, callback verification, and delivery are part of the next milestone.
 
 The private HTTPS demo has already returned a synthetic invoice to Dot through a direct cloud tool call. Sending events and mobile push delivery remain separate tests.
+
+## Build and publish the Go marketplace
+
+The `KSeF Local Go` workflow runs native build and MCP smoke tests on all four supported targets. A push of a version tag in `vX.Y.Z` form builds that version and publishes the assembled plugin to `marketplace-go` after the matrix passes. The deployed manifest and binaries are installed together from the same Git snapshot. Subsequent versions can be fetched with `codex plugin marketplace upgrade ksef-connector`.
+
+The Go connector serves local stdio MCP. A separate hosted deployment would need a Streamable HTTP endpoint, its own authentication, and server-side access to KSeF signing credentials. Dot notification delivery is a separate test.
