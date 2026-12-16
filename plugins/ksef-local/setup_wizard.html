@@ -4,112 +4,58 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Connect to KSeF</title>
-  <style nonce="{{nonce}}">
-    :root {
-      color-scheme: light;
-      font: 16px/1.5 system-ui, sans-serif;
-      color: #172a26;
-      background: #edf2ee;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; padding: clamp(16px, 5vw, 48px) 16px; }
-    main {
-      margin: 0 auto;
-      max-width: 580px;
-      padding: clamp(20px, 5vw, 36px);
-      background: #fff;
-      border: 1px solid #cbd9d1;
-      border-radius: 16px;
-    }
-    h1 { margin: 0; font-size: clamp(1.7rem, 5vw, 2.15rem); letter-spacing: -.035em; }
-    p { margin: 8px 0 0; color: #465e53; }
-    form { margin-top: 24px; }
-    .field { display: grid; gap: 5px; }
-    .field + .field, .pair + .field { margin-top: 16px; }
-    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
-    .pair .field { margin-top: 0; }
-    label { font-weight: 650; }
-    input, select, button { font: inherit; }
-    input, select {
-      min-width: 0;
-      width: 100%;
-      border: 1px solid #aebfb4;
-      border-radius: 8px;
-      background: #fff;
-      color: inherit;
-      padding: 9px 10px;
-    }
-    input::file-selector-button {
-      border: 0;
-      border-radius: 5px;
-      margin-right: 8px;
-      padding: 4px 8px;
-      background: #e6eee9;
-      color: #163d30;
-      font: inherit;
-      cursor: pointer;
-    }
-    button {
-      border: 0;
-      border-radius: 8px;
-      background: #15583f;
-      color: #fff;
-      cursor: pointer;
-      font-weight: 670;
-      margin-top: 22px;
-      padding: 11px 16px;
-    }
-    :focus-visible { outline: 2px solid #15583f; outline-offset: 3px; }
-    .privacy { margin-top: 16px; font-size: .9rem; }
-    .status { display: none; }
-    .error .status, .saved .status {
-      display: block;
-      padding: 10px 12px;
-      margin-top: 16px;
-      border-radius: 8px;
-      font-weight: 600;
-    }
-    .error .status { color: #812529; background: #fbefed; }
-    .saved .status { color: #194430; background: #e9f4ed; }
-    .saved form, .saved .intro { display: none; }
-    @media (max-width: 440px) { .pair { grid-template-columns: 1fr; } }
-  </style>
+  <style nonce="{{nonce}}">{{bootstrap}}</style>
 </head>
-<body class="{{stage}}">
-  <main>
-    <h1>Connect to KSeF</h1>
-    <p class="intro">Use a type 1 certificate for <strong>Uwierzytelnienie w systemie KSeF</strong>.</p>
-    <p class="status" role="status">{{message}}</p>
-    <form method="post" enctype="multipart/form-data" autocomplete="off">
-      <div class="pair">
-        <div class="field">
-          <label for="environment">KSeF environment</label>
-          <select id="environment" name="environment" required>
-            <option value="test">TEST</option>
-            <option value="demo">DEMO</option>
-            <option value="production">Production</option>
-          </select>
+<body class="bg-body-tertiary">
+  <main class="container py-4 py-sm-5">
+    <div class="row justify-content-center">
+      <article class="card col-sm-11 col-md-10 col-lg-8 col-xxl-6 p-0 rounded-4 shadow-sm" aria-labelledby="setup-title">
+        <div class="card-body p-4 p-md-5">
+          <h1 class="h2 fw-bold mb-3" id="setup-title">Connect to KSeF</h1>
+          <div class="alert {{alertClass}}" role="status">{{message}}</div>
+          <form method="post" enctype="multipart/form-data" autocomplete="off" class="{{formClass}}">
+            <div class="row g-3 mb-4">
+              <div class="col-sm-6">
+                <label class="form-label fw-semibold" for="environment">KSeF environment</label>
+                <select class="form-select" id="environment" name="environment" required>
+                  <option value="test">TEST</option>
+                  <option value="demo">DEMO</option>
+                  <option value="production">Production</option>
+                </select>
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label fw-semibold" for="nip">Company NIP</label>
+                <input class="form-control" id="nip" name="nip" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required>
+              </div>
+            </div>
+            <fieldset class="border-top pt-3">
+              <legend class="h5 mb-2">Certificate files</legend>
+              <p class="form-text mt-0 mb-3">Use a type 1 certificate for <strong>Uwierzytelnienie w systemie KSeF</strong>.</p>
+              <div class="row g-3">
+                <div class="col-12">
+                  <label class="form-label fw-semibold" for="certificate">Certificate (.crt)</label>
+                  <input class="form-control" id="certificate" name="certificate" type="file" accept=".crt,.cer,.pem" required>
+                </div>
+                <div class="col-12">
+                  <label class="form-label fw-semibold" for="key">Private key (.key)</label>
+                  <input class="form-control" id="key" name="key" type="file" accept=".key,.pem" required>
+                </div>
+                <div class="col-12">
+                  <label class="form-label fw-semibold" for="password">Private key password</label>
+                  <input class="form-control" id="password" name="password" type="password" autocomplete="off" required>
+                </div>
+              </div>
+            </fieldset>
+            <div class="d-grid d-sm-flex mt-4">
+              <button class="btn btn-primary px-4" type="submit">Check connection and save</button>
+            </div>
+          </form>
         </div>
-        <div class="field">
-          <label for="nip">Company NIP</label>
-          <input id="nip" name="nip" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required>
+        <div class="card-footer bg-transparent px-4 px-md-5 py-3 text-body-secondary small">
+          Your private key stays on this computer. The password is saved in your system password store.
         </div>
-      </div>
-      <div class="field">
-        <label for="certificate">Certificate (.crt)</label>
-        <input id="certificate" name="certificate" type="file" accept=".crt,.cer,.pem" required>
-      </div>
-      <div class="field">
-        <label for="key">Private key (.key)</label>
-        <input id="key" name="key" type="file" accept=".key,.pem" required>
-      </div>
-      <div class="field">
-        <label for="password">Private key password</label>
-        <input id="password" name="password" type="password" autocomplete="off" required>
-      </div>
-      <button type="submit">Check connection and save</button>
-    </form>
-    <p class="privacy">Your private key stays on this computer. The password is saved in your system password store.</p>
+      </article>
+    </div>
   </main>
 </body>
 </html>

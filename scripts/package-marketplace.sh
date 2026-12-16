@@ -13,6 +13,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 plugin="$output/plugins/ksef-local"
 mkdir -p "$output/.agents/plugins" "$plugin/bin"
 cp "$root/.agents/plugins/marketplace.json" "$output/.agents/plugins/marketplace.json"
+cp "$root/plugins/ksef-local/vendor/bootstrap/LICENSE" "$plugin/LICENSE.bootstrap"
 sed "s/\"version\": \"[^\"]*\"/\"version\": \"$version\"/" "$root/plugins/ksef-local/plugin.json" > "$plugin/plugin.json"
 cat > "$plugin/mcp.json" <<'JSON'
 {

@@ -20,6 +20,9 @@ import (
 //go:embed setup_wizard.html
 var wizardHTML string
 
+//go:embed vendor/bootstrap/bootstrap.min.css
+var bootstrapCSS string
+
 const wizardLifetime = 10 * time.Minute
 
 type wizardManager struct {
@@ -77,14 +80,24 @@ func (m *wizardManager) open() (string, error) {
 func (w *setupWizard) url() string { return "http://" + w.host + "/" + w.token }
 
 func (w *setupWizard) render(rw http.ResponseWriter, status int, stage, message string) {
-	const csp = "default-src 'none'; style-src 'nonce-%s'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+	const csp = "default-src 'none'; style-src 'nonce-%s'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+	alertClass, formClass := "d-none", ""
+	switch stage {
+	case "error":
+		alertClass = "alert-danger"
+	case "saved":
+		alertClass, formClass = "alert-success", "d-none"
+	}
 	rw.Header().Set("Content-Type", "text/html; charset=utf-8")
 	rw.Header().Set("Content-Security-Policy", fmt.Sprintf(csp, w.token))
 	rw.Header().Set("Cache-Control", "no-store")
 	rw.Header().Set("Referrer-Policy", "no-referrer")
 	rw.Header().Set("X-Content-Type-Options", "nosniff")
 	rw.WriteHeader(status)
-	page := strings.NewReplacer("{{nonce}}", w.token, "{{stage}}", stage, "{{message}}", html.EscapeString(message)).Replace(wizardHTML)
+	page := strings.NewReplacer(
+		"{{nonce}}", w.token, "{{bootstrap}}", bootstrapCSS, "{{alertClass}}", alertClass,
+		"{{formClass}}", formClass, "{{message}}", html.EscapeString(message),
+	).Replace(wizardHTML)
 	_, _ = io.WriteString(rw, page)
 }
 

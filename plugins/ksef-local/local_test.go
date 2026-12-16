@@ -12,6 +12,7 @@ import (
 	"io"
 	"math/big"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -95,6 +96,37 @@ func TestCertificateStorageAndSigning(t *testing.T) {
 	loaded, err = s.load(stored)
 	if err != nil || loaded.Token != "synthetic-token" {
 		t.Fatalf("legacy token did not load: %v", err)
+	}
+}
+
+func TestWizardBootstrapStates(t *testing.T) {
+	wizard := &setupWizard{token: "local-nonce"}
+	for _, tc := range []struct {
+		stage      string
+		alertClass string
+		formClass  string
+	}{
+		{alertClass: "d-none"},
+		{stage: "error", alertClass: "alert-danger"},
+		{stage: "saved", alertClass: "alert-success", formClass: "d-none"},
+	} {
+		t.Run(tc.stage, func(t *testing.T) {
+			response := httptest.NewRecorder()
+			wizard.render(response, http.StatusOK, tc.stage, "<test>")
+			page := response.Body.String()
+			for _, expected := range []string{
+				"<style nonce=\"local-nonce\">", "Bootstrap  v5.3.9", "btn btn-primary",
+				"class=\"alert " + tc.alertClass + "\"", "autocomplete=\"off\" class=\"" + tc.formClass + "\"",
+				"&lt;test&gt;",
+			} {
+				if !strings.Contains(page, expected) {
+					t.Errorf("page is missing %q", expected)
+				}
+			}
+			if strings.Contains(page, "<script") || strings.Contains(page, "<link") || strings.Contains(page, "<test>") {
+				t.Error("page loads external resources or renders an unescaped message")
+			}
+		})
 	}
 }
 

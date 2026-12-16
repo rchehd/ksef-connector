@@ -15,6 +15,7 @@ from ksef_config import CONFIG_PATH, CertificateCredentials, ConfigError, save_c
 
 
 FORM = Path(__file__).with_name("setup_wizard.html")
+BOOTSTRAP = FORM.parent / "vendor" / "bootstrap" / "bootstrap.min.css"
 LIFETIME = 600
 MAX_FORM_BYTES = 64 * 1024
 MAX_FILE_BYTES = 24 * 1024
@@ -66,7 +67,7 @@ class SetupWizard(ThreadingHTTPServer):
     timeout = 0.5
 
     def __init__(self, path: Path):
-        self.template = FORM.read_text(encoding="utf-8")
+        self.template = FORM.read_text(encoding="utf-8").replace("{{bootstrap}}", BOOTSTRAP.read_text(encoding="utf-8"))
         super().__init__(("127.0.0.1", 0), SetupHandler)
         self.path = path
         self.token = token_urlsafe(32)
@@ -110,8 +111,11 @@ class SetupHandler(BaseHTTPRequestHandler):
         )
 
     def render(self, status: int, message: str = "", stage: str = "") -> None:
+        alert_class = {"error": "alert-danger", "saved": "alert-success"}.get(stage, "d-none")
         rendered = (self.server.template.replace("{{nonce}}", self.server.token)
-                    .replace("{{stage}}", stage).replace("{{message}}", escape(message))).encode("utf-8")
+                    .replace("{{alertClass}}", alert_class)
+                    .replace("{{formClass}}", "d-none" if stage == "saved" else "")
+                    .replace("{{message}}", escape(message))).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(rendered)))
@@ -120,7 +124,7 @@ class SetupHandler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", (
             f"default-src 'none'; style-src 'nonce-{self.server.token}'; "
-            "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+            "img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
         ))
         self.end_headers()
         self.wfile.write(rendered)
