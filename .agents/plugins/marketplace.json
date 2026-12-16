@@ -1,0 +1,20 @@
+{
+  "name": "ksef-connector",
+  "interface": {
+    "displayName": "KSeF Connector"
+  },
+  "plugins": [
+    {
+      "name": "ksef-local",
+      "source": {
+        "source": "local",
+        "path": "./plugins/ksef-local"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
