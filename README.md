@@ -33,6 +33,8 @@ Start a new Codex session and ask it to **check the local KSeF connection** or *
 
 You can send the same request from the ChatGPT mobile app. The local MCP runs on the connected computer. When that computer is offline, invoice lookup requires a separately hosted connector. [Connect your computer to Dot](https://learn.chatgpt.com/docs/dots/computers-and-apps#connect-your-computers)
 
+If Dot can see the project but cannot see the MCP, ask it to create a new **local Codex thread** on the connected computer. A cloud thread can attach to the same project while still lacking access to the computer’s stdio MCP servers.
+
 ### Test Dot with a fictional invoice
 
 With `uv` installed, run the following in a terminal. Replace `/absolute/path/to/ksef_connector` with the path to your checkout.
@@ -42,6 +44,8 @@ codex mcp add ksef-local-mock -- uv run --locked --project /absolute/path/to/kse
 ```
 
 Ask Dot to start a local Codex task on that computer, call `ksef_list_demo_invoices` from `ksef-local-mock`, and report the invoice number and total. Expect `DEMO/2026/001` for `123.00 PLN`. The mock uses fictional data and needs no KSeF token. Remove its registration with `codex mcp remove ksef-local-mock` after testing.
+
+Verified end to end with Dot delegating to a local Codex thread and calling the mock over stdio.
 
 ## Run local tests
 
