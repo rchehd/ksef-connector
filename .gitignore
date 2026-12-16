@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+.agents/
+.aws/
+.codex/
+.venv/
+__pycache__/
+*.py[cod]
+*.pem
+*.key
+*.p12
+*.pfx
