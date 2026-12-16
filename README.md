@@ -11,6 +11,8 @@ codex plugin marketplace add https://github.com/rchehd/ksef-connector.git --ref 
 codex plugin add ksef-local@ksef-connector
 ```
 
+If the marketplace is already registered from the Python release on `main`, run `codex plugin marketplace remove ksef-connector` before adding the Go branch. KSeF credentials are stored separately from the marketplace registration.
+
 ### Connect with a certificate from Codex
 
 1. In a **local** Codex session, ask **Open the local KSeF setup wizard**. Confirm the MCP tool call if Codex asks, then open the returned link in the browser on this same computer. The link expires after 10 minutes.
