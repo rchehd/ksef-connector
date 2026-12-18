@@ -21,6 +21,7 @@ interface Invoice {
   dueDates?: string[];
   openUrl?: string;
   xmlUrl?: string;
+  ksefUrl?: string;
   message?: string;
   messageCode?: string;
   lines?: Array<{ description?: string; quantity?: string; unit?: string; net?: string; gross?: string; taxRate?: string }>;
@@ -56,10 +57,18 @@ function validLink(url: string) {
   } catch { return false; }
 }
 
-function InvoiceLink({ url, label, openInBrowser }: { url?: string; label: string; openInBrowser: string }) {
+function validKsefLink(url: string) {
+  try {
+    const target = new URL(url);
+    return target.protocol === 'https:' && /^qr(?:-test|-demo)?\.ksef\.mf\.gov\.pl$/.test(target.hostname) && !target.search && !target.hash &&
+      /^\/invoice\/\d{10}\/\d{2}-\d{2}-\d{4}\/[A-Za-z0-9_-]{43}$/.test(target.pathname);
+  } catch { return false; }
+}
+
+function InvoiceLink({ url, label, openInBrowser, ksef }: { url?: string; label: string; openInBrowser: string; ksef?: boolean }) {
   const open = useOpenLink();
   const [failed, setFailed] = useState(false);
-  if (!url || !validLink(url)) return null;
+  if (!url || !(ksef ? validKsefLink(url) : validLink(url))) return null;
 
   return <>
     <button className="btn btn-outline-primary" type="button"
@@ -102,7 +111,9 @@ function InvoiceDetails({ invoice, t, language }: { invoice: Invoice; t: Copy; l
       </table>
     </div>}
     <div className="d-flex flex-wrap gap-2">
-      <InvoiceLink url={invoice.openUrl} label={t.openInBrowser} openInBrowser={t.openInBrowser} />
+      {invoice.ksefUrl && validKsefLink(invoice.ksefUrl) ?
+        <InvoiceLink url={invoice.ksefUrl} label={t.openInKsef} openInBrowser={t.openInBrowser} ksef /> :
+        <InvoiceLink url={invoice.openUrl} label={t.openInBrowser} openInBrowser={t.openInBrowser} />}
       <InvoiceLink url={invoice.xmlUrl} label={t.downloadXml} openInBrowser={t.openInBrowser} />
     </div>
   </article>;

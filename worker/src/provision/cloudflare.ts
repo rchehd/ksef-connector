@@ -15,9 +15,11 @@ const envelope = z.object({
 
 export const newSecret = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 
+export const workerOrigin = /^https:\/\/(ksef-[a-f0-9]{24})\.([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.workers\.dev$/;
+
 class CloudflareError extends AppError {
-  constructor(step: string, status: number, public readonly apiCode?: number) {
-    super('cloudflare', `Cloudflare could not ${step} (HTTP ${status}${apiCode ? `, code ${apiCode}` : ''}).`, 502);
+  constructor(step: string, public readonly httpStatus: number, public readonly apiCode?: number) {
+    super('cloudflare', `Cloudflare could not ${step} (HTTP ${httpStatus}${apiCode ? `, code ${apiCode}` : ''}).`, 502);
   }
 }
 
@@ -38,19 +40,18 @@ function json(method: string, body: object): RequestInit {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
 }
 
-function upload(release: WorkerRelease, databaseId: string, namespaceId: string, ownerKey: string, credentialKey: string) {
+type Call = ReturnType<typeof client>;
+type Binding = Record<string, string>;
+
+function upload(release: WorkerRelease, bindings: Binding[], keepBindings?: string[]) {
   const form = new FormData();
   form.set('metadata', new Blob([JSON.stringify({
     main_module: release.main,
     compatibility_date: release.compatibilityDate,
     compatibility_flags: release.compatibilityFlags,
     observability: { redact_query_string: true, logs: { enabled: true, invocation_logs: false } },
-    bindings: [
-      { type: 'd1', name: 'DB', id: databaseId },
-      { type: 'kv_namespace', name: 'OAUTH_KV', namespace_id: namespaceId },
-      { type: 'secret_text', name: 'OWNER_KEY', text: ownerKey },
-      { type: 'secret_text', name: 'CREDENTIAL_KEY', text: credentialKey },
-    ],
+    bindings,
+    keep_bindings: keepBindings,
   })], { type: 'application/json' }));
   for (const module of release.modules) {
     const type = module.name.endsWith('.html') ? 'text/plain' : 'application/javascript+module';
@@ -59,7 +60,25 @@ function upload(release: WorkerRelease, databaseId: string, namespaceId: string,
   return { method: 'PUT', body: form };
 }
 
-async function workersSubdomain(call: ReturnType<typeof client>, path: string, name: string) {
+const migrationSql = (migrations: WorkerRelease['migrations']) =>
+  migrations.map(migration => `${migration.sql}\nINSERT INTO d1_migrations (name) VALUES ('${migration.name}');`).join('\n');
+
+function confirmMigration(result: unknown) {
+  if (!z.array(z.object({ success: z.literal(true) })).min(1).safeParse(result).success) {
+    throw new AppError('migration', 'Cloudflare did not confirm the D1 migration.', 502);
+  }
+}
+
+async function singleAccount(call: Call) {
+  const result = await call('list authorized accounts', '/accounts?per_page=2');
+  const accounts = z.array(account).parse(result.result);
+  if (accounts.length !== 1 || (result.result_info?.total_count ?? 1) > 1 || (result.result_info?.total_pages ?? 1) > 1) {
+    throw new AppError('account_selection', 'Limit the API token to one Cloudflare account under Account Resources, then try again.');
+  }
+  return `/accounts/${accounts[0].id}`;
+}
+
+async function workersSubdomain(call: Call, path: string, name: string) {
   try {
     return subdomain.parse((await call('read the account subdomain', path)).result).subdomain;
   } catch (reason) {
@@ -68,14 +87,9 @@ async function workersSubdomain(call: ReturnType<typeof client>, path: string, n
   return subdomain.parse((await call('register a workers.dev subdomain', path, json('PUT', { subdomain: name }))).result).subdomain;
 }
 
-export async function provision(token: string, release: WorkerRelease, fetcher: typeof fetch) {
+export async function provision(token: string, release: WorkerRelease, wizardOrigin: string, fetcher: typeof fetch) {
   const call = client(token, fetcher);
-  const result = await call('list authorized accounts', '/accounts?per_page=2');
-  const accounts = z.array(account).parse(result.result);
-  if (accounts.length !== 1 || (result.result_info?.total_count ?? 1) > 1 || (result.result_info?.total_pages ?? 1) > 1) {
-    throw new AppError('account_selection', 'Limit the API token to one Cloudflare account under Account Resources, then try again.');
-  }
-  const base = `/accounts/${accounts[0].id}`;
+  const base = await singleAccount(call);
   const name = 'ksef-' + newSecret().slice(0, 24);
   const script = base + '/workers/scripts/' + name;
   const domain = await workersSubdomain(call, base + '/workers/subdomain', name);
@@ -88,14 +102,19 @@ export async function provision(token: string, release: WorkerRelease, fetcher: 
     database = z.object({ uuid: z.string().regex(idPattern) }).parse(db.result).uuid;
     const d1 = base + '/d1/database/' + database;
     const sql = 'CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL);\n' +
-      release.migrations.map(migration => `${migration.sql}\nINSERT INTO d1_migrations (name) VALUES ('${migration.name}');`).join('\n');
+      migrationSql(release.migrations);
     const migration = await call('initialize D1', d1 + '/query', json('POST', { sql }));
-    const statements = z.array(z.object({ success: z.literal(true) })).min(1).safeParse(migration.result);
-    if (!statements.success) throw new AppError('migration', 'Cloudflare did not confirm the D1 migration.', 502);
+    confirmMigration(migration.result);
     const kv = await call('create KV', base + '/storage/kv/namespaces', json('POST', { title: name }));
     namespace = z.object({ id: z.string().regex(/^[a-f0-9]{32}$/) }).parse(kv.result).id;
     uploading = true;
-    await call('upload the KSeF Worker', script, upload(release, database, namespace, ownerKey, newSecret()));
+    await call('upload the KSeF Worker', script, upload(release, [
+      { type: 'd1', name: 'DB', id: database },
+      { type: 'kv_namespace', name: 'OAUTH_KV', namespace_id: namespace },
+      { type: 'plain_text', name: 'KSEF_WIZARD_URL', text: wizardOrigin },
+      { type: 'secret_text', name: 'OWNER_KEY', text: ownerKey },
+      { type: 'secret_text', name: 'CREDENTIAL_KEY', text: newSecret() },
+    ]));
     await call('enable the Worker address', script + '/subdomain', json('POST', { enabled: true, previews_enabled: false }));
   } catch (reason) {
     if (!uploading) {
@@ -108,4 +127,59 @@ export async function provision(token: string, release: WorkerRelease, fetcher: 
     throw new AppError('deployment', `${detail} Check installation ${name} in your Cloudflare dashboard before retrying.`, 502);
   }
   return { ownerKey, endpoint: `https://${name}.${domain}.workers.dev/mcp`, version: release.version };
+}
+
+const notFound = () => new AppError(
+  'worker_not_found',
+  'This Worker is not in the Cloudflare account of this token. Create the token in the account that holds the Worker.',
+);
+const settingsResult = z.object({ bindings: z.array(z.object({ type: z.string(), name: z.string() }).passthrough()) });
+const appliedResult = z.array(z.object({ results: z.array(z.object({ name: z.string() })) })).min(1);
+
+async function readBindings(call: Call, script: string) {
+  let result: unknown;
+  try {
+    result = (await call('read the Worker settings', script + '/settings')).result;
+  } catch (reason) {
+    throw reason instanceof CloudflareError && reason.httpStatus === 404 ? notFound() : reason;
+  }
+  const { bindings } = settingsResult.parse(result);
+  const database = z.string().regex(idPattern).safeParse(bindings.find(item => item.type === 'd1' && item.name === 'DB')?.id);
+  const namespace = z.string().regex(/^[a-f0-9]{32}$/).safeParse(bindings.find(item => item.type === 'kv_namespace' && item.name === 'OAUTH_KV')?.namespace_id);
+  if (!database.success || !namespace.success) throw notFound();
+  return { database: database.data, namespace: namespace.data };
+}
+
+async function migrate(call: Call, database: string, release: WorkerRelease) {
+  const d1 = `${database}/query`;
+  const applied = appliedResult.parse((await call('read applied migrations', d1, json('POST', { sql: 'SELECT name FROM d1_migrations' }))).result);
+  const known = new Set(applied[0].results.map(row => row.name));
+  const pending = release.migrations.filter(migration => !known.has(migration.name));
+  if (!pending.length) return;
+  const migration = await call('migrate D1', d1, json('POST', { sql: migrationSql(pending) }));
+  confirmMigration(migration.result);
+}
+
+export async function update(token: string, origin: string, release: WorkerRelease, wizardOrigin: string, fetcher: typeof fetch) {
+  const match = workerOrigin.exec(origin);
+  if (!match) throw notFound();
+  const call = client(token, fetcher);
+  const base = await singleAccount(call);
+  const script = `${base}/workers/scripts/${match[1]}`;
+  try {
+    const domain = subdomain.parse((await call('read the account subdomain', base + '/workers/subdomain')).result).subdomain;
+    if (domain !== match[2]) throw notFound();
+    const { database, namespace } = await readBindings(call, script);
+    await migrate(call, `${base}/d1/database/${database}`, release);
+    await call('upload the KSeF Worker', script, upload(release, [
+      { type: 'd1', name: 'DB', id: database },
+      { type: 'kv_namespace', name: 'OAUTH_KV', namespace_id: namespace },
+      { type: 'plain_text', name: 'KSEF_WIZARD_URL', text: wizardOrigin },
+    ], ['secret_text']));
+  } catch (reason) {
+    if (reason instanceof AppError && reason.code === 'worker_not_found') throw reason;
+    const detail = reason instanceof AppError ? reason.message : 'Cloudflare returned an unexpected response.';
+    throw new AppError('update', `${detail} Your Worker keeps running its previous version.`, 502);
+  }
+  return { version: release.version, endpoint: origin + '/mcp' };
 }

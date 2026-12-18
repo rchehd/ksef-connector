@@ -19,7 +19,7 @@ const en = {
   disconnect: 'Disconnect KSeF', disconnectedSuccess: 'KSeF disconnected.', confirmDisconnect: 'Confirm disconnect', cancel: 'Cancel',
   working: 'Working…', invoice: 'KSeF invoice', grossTotal: 'Gross total', supplier: 'Supplier', buyer: 'Buyer',
   issueDate: 'Issue date', paymentDue: 'Payment due', lineItems: 'Line items', description: 'Description',
-  quantity: 'Quantity', net: 'Net', gross: 'Gross', vat: 'VAT rate', openInBrowser: 'Open in browser', downloadXml: 'Download original XML',
+  quantity: 'Quantity', net: 'Net', gross: 'Gross', vat: 'VAT rate', openInBrowser: 'Open in browser', openInKsef: 'Open in KSeF', downloadXml: 'Download original XML',
   noNotifications: 'No confirmed notifications yet.', noInvoices: 'No invoices in this date range.', pages: 'Pages',
   previous: 'Previous', next: 'Next', loading: 'Loading…', invoiceError: 'KSeF could not load this view.',
   back: 'Back to results', history: 'Notification history', invoices: 'Invoices', direction: 'Direction',
@@ -45,6 +45,9 @@ const en = {
   guideExpiry: 'Optional: choose 7 days so the token expires by itself.', guideContinue: 'Select Continue to summary.',
   guidePermissions: 'Check that these four permissions are listed.',
   guideCreate: 'Select Create Token, then copy the token Cloudflare shows. It is shown only once.',
+  guideChatgpt: 'ChatGPT', guideClaude: 'Claude',
+  version: 'Wersja', updateAvailable: (version: string) => `Dostępna jest wersja ${version}.`, update: 'Zaktualizuj',
+  updateHint: 'Strona aktualizacji otworzy się w przeglądarce. Potrzebujesz tokenu dostępu Cloudflare; adres konektora, logowanie i dane KSeF pozostaną bez zmian.',
 };
 
 const pl: typeof en = {
@@ -64,7 +67,7 @@ const pl: typeof en = {
   disconnect: 'Odłącz KSeF', disconnectedSuccess: 'Odłączono KSeF.', confirmDisconnect: 'Potwierdź odłączenie', cancel: 'Anuluj',
   working: 'Przetwarzanie…', invoice: 'Faktura KSeF', grossTotal: 'Kwota brutto', supplier: 'Dostawca', buyer: 'Nabywca',
   issueDate: 'Data wystawienia', paymentDue: 'Termin płatności', lineItems: 'Pozycje faktury', description: 'Opis',
-  quantity: 'Ilość', net: 'Netto', gross: 'Brutto', vat: 'Stawka VAT', openInBrowser: 'Otwórz w przeglądarce',
+  quantity: 'Ilość', net: 'Netto', gross: 'Brutto', vat: 'Stawka VAT', openInBrowser: 'Otwórz w przeglądarce', openInKsef: 'Otwórz w KSeF',
   downloadXml: 'Pobierz oryginalny XML', noNotifications: 'Brak potwierdzonych powiadomień.', noInvoices: 'Brak faktur w tym okresie.',
   pages: 'Strony', previous: 'Poprzednia', next: 'Następna', loading: 'Wczytywanie…', invoiceError: 'Nie udało się wczytać widoku KSeF.',
   back: 'Wróć do wyników', history: 'Historia powiadomień', invoices: 'Faktury', direction: 'Rodzaj',
@@ -90,6 +93,9 @@ const pl: typeof en = {
   guideExpiry: 'Opcjonalnie: wybierz 7 days, aby token sam wygasł.', guideContinue: 'Kliknij Continue to summary.',
   guidePermissions: 'Sprawdź, czy na liście są te cztery uprawnienia.',
   guideCreate: 'Kliknij Create Token i skopiuj token pokazany przez Cloudflare. Jest pokazywany tylko raz.',
+  guideChatgpt: 'ChatGPT', guideClaude: 'Claude',
+  version: 'Версія', updateAvailable: (version: string) => `Доступна версія ${version}.`, update: 'Оновити',
+  updateHint: 'Сторінка оновлення відкриється в браузері. Знадобиться токен доступу Cloudflare; адреса конектора, вхід і дані KSeF залишаться тими самими.',
 };
 
 const uk: typeof en = {
@@ -110,7 +116,7 @@ const uk: typeof en = {
   disconnect: 'Відключити KSeF', disconnectedSuccess: 'KSeF відключено.', confirmDisconnect: 'Підтвердити відключення',
   cancel: 'Скасувати', working: 'Виконується…', invoice: 'Фактура KSeF', grossTotal: 'Сума брутто', supplier: 'Постачальник',
   buyer: 'Покупець', issueDate: 'Дата виставлення', paymentDue: 'Термін оплати', lineItems: 'Позиції фактури',
-  description: 'Опис', quantity: 'Кількість', net: 'Нетто', gross: 'Брутто', vat: 'Ставка ПДВ', openInBrowser: 'Відкрити в браузері',
+  description: 'Опис', quantity: 'Кількість', net: 'Нетто', gross: 'Брутто', vat: 'Ставка ПДВ', openInBrowser: 'Відкрити в браузері', openInKsef: 'Відкрити в KSeF',
   downloadXml: 'Завантажити оригінальний XML', noNotifications: 'Підтверджених сповіщень ще немає.',
   noInvoices: 'За цей період фактур немає.', pages: 'Сторінки', previous: 'Попередня', next: 'Наступна', loading: 'Завантаження…',
   invoiceError: 'Не вдалося завантажити дані KSeF.', back: 'Назад до результатів', history: 'Історія сповіщень',
@@ -136,6 +142,9 @@ const uk: typeof en = {
   guideExpiry: 'За бажанням: виберіть 7 days, щоб токен сам перестав діяти.', guideContinue: 'Натисніть Continue to summary.',
   guidePermissions: 'Перевірте, що в списку саме ці чотири дозволи.',
   guideCreate: 'Натисніть Create Token і скопіюйте токен, який покаже Cloudflare. Його показують лише один раз.',
+  guideChatgpt: 'ChatGPT', guideClaude: 'Claude',
+  version: 'Версия', updateAvailable: (version: string) => `Доступна версия ${version}.`, update: 'Обновить',
+  updateHint: 'Страница обновления откроется в браузере. Понадобится токен доступа Cloudflare; адрес коннектора, вход и данные KSeF останутся прежними.',
 };
 
 const ru: typeof en = {
@@ -156,7 +165,7 @@ const ru: typeof en = {
   disconnect: 'Отключить KSeF', disconnectedSuccess: 'KSeF отключён.', confirmDisconnect: 'Подтвердить отключение',
   cancel: 'Отмена', working: 'Выполняется…', invoice: 'Фактура KSeF', grossTotal: 'Сумма брутто', supplier: 'Поставщик',
   buyer: 'Покупатель', issueDate: 'Дата выставления', paymentDue: 'Срок оплаты', lineItems: 'Позиции фактуры',
-  description: 'Описание', quantity: 'Количество', net: 'Нетто', gross: 'Брутто', vat: 'Ставка НДС', openInBrowser: 'Открыть в браузере',
+  description: 'Описание', quantity: 'Количество', net: 'Нетто', gross: 'Брутто', vat: 'Ставка НДС', openInBrowser: 'Открыть в браузере', openInKsef: 'Открыть в KSeF',
   downloadXml: 'Скачать оригинальный XML', noNotifications: 'Подтверждённых уведомлений пока нет.',
   noInvoices: 'За этот период фактур нет.', pages: 'Страницы', previous: 'Предыдущая', next: 'Следующая', loading: 'Загрузка…',
   invoiceError: 'Не удалось загрузить данные KSeF.', back: 'Назад к результатам', history: 'История уведомлений',
@@ -182,6 +191,9 @@ const ru: typeof en = {
   guideExpiry: 'По желанию: выберите 7 days, чтобы токен сам перестал действовать.', guideContinue: 'Нажмите Continue to summary.',
   guidePermissions: 'Проверьте, что в списке именно эти четыре разрешения.',
   guideCreate: 'Нажмите Create Token и скопируйте токен, который покажет Cloudflare. Его показывают только один раз.',
+  guideChatgpt: 'ChatGPT', guideClaude: 'Claude',
+  version: 'Version', updateAvailable: (version: string) => `Version ${version} is available.`, update: 'Update',
+  updateHint: 'The update page opens in your browser. You need a Cloudflare access token; your connector address, sign-in and KSeF credentials stay the same.',
 };
 
 export const copies = { en, pl, uk, ru };

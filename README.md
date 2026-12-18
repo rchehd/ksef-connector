@@ -57,12 +57,14 @@ The package is in `worker/plugin-dist/ksef-cloud/`, with the Worker address fixe
 
 The Worker and the plugin have separate versions and tags.
 
-- **Worker:** bump the version in `worker/package.json`, then push a `worker-v<version>` tag. CI checks the Worker, publishes the bundle as a GitHub release and redeploys the deployment wizard pinned to it.
-- **Plugin:** bump the version in `plugins/ksef-cloud/plugin.json` and `plugins/ksef-cloud/.claude-plugin/plugin.json`, then push a `v<version>` tag. CI checks the plugin package, publishes release notes and opens a pull request in the marketplace that pins the tag and commit. Merging that pull request publishes the marketplace release `ksef-cloud-v<version>`.
+- **Worker:** bump the version in `worker/package.json`, then push a `worker-v<version>` tag. CI checks the Worker, publishes the bundle as a GitHub release, uploads it to the `ksef-releases` KV namespace in the publisher's Cloudflare account and redeploys the deployment wizard pinned to it.
+- **Plugin:** bump the version in `plugins/ksef-cloud/plugin.json` and `plugins/ksef-cloud/.claude-plugin/plugin.json`, then push a `v<version>` tag. CI checks the plugin package, publishes release notes and opens a pull request in the marketplace that copies `plugins/ksef-cloud` into it and updates both catalogs. Merging that pull request publishes the marketplace release `ksef-cloud-v<version>`.
 
 The marketplace pull request needs the `MARKETPLACE_TOKEN` repository secret: a fine-grained token for `rchehd/keledones-accounting` with read and write access to contents and pull requests.
 
 ## Connect a Worker
+
+In Claude Code and Codex, the plugin's `connect-worker` skill can register the Worker for you once you give it the MCP address.
 
 In Claude or ChatGPT with the plugin installed, connect **KSeF Connector setup** among the plugin's connectors and ask to connect KSeF. The setup widget opens in the chat and does what the wizard page below does: it links to Cloudflare sign-up and the token form, deploys with the pasted token, and shows the MCP address and owner access code with copy buttons. The widget sends the token straight to the wizard, never through the chat.
 
@@ -72,17 +74,23 @@ In the **KSeF Connector settings** widget (plugin settings in the chat, not sett
 
 ## Configure the deployment wizard
 
-The wizard is a separate Worker defined in `worker/wrangler.provisioner.jsonc`, served on `workers.dev`. It needs no domain or OAuth client because each user pastes their own API token. CI deploys it after each `worker-v<version>` release, pinned to that release's `ksef-worker.json` and SHA-256. To redeploy it alone with the newest Worker release, run the **KSeF Worker** workflow manually on `main`.
+The wizard is a separate Worker defined in `worker/wrangler.provisioner.jsonc`, served on `workers.dev`. It needs no domain or OAuth client because each user pastes their own API token. The wizard reads the Worker release from its `RELEASES` KV binding (the `ksef-releases` namespace), not from GitHub. CI uploads each `worker-v<version>` release there and deploys the wizard pinned to its key and SHA-256. To redeploy it alone with the newest Worker release, run the **KSeF Worker** workflow manually on `main`.
 
 CI needs two repository secrets: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, a token from the **Edit Cloudflare Workers** template limited to your account. To deploy by hand instead:
 
 ```bash
-cd worker && npx wrangler deploy --config wrangler.provisioner.jsonc \
-  --var KSEF_RELEASE_URL:https://github.com/rchehd/ksef-connector/releases/download/worker-v<version>/ksef-worker.json \
+cd worker && npx wrangler kv key put worker-v<version>/ksef-worker.json --path ksef-worker.json --namespace-id <ksef-releases id> --remote
+npx wrangler deploy --config wrangler.provisioner.jsonc \
+  --var KSEF_RELEASE_KEY:worker-v<version>/ksef-worker.json \
   --var KSEF_RELEASE_SHA256:<sha256 from ksef-worker.json.sha256>
 ```
 
-CI checks the bundle and publishes it on a matching `worker-v<version>` tag. Resource provisioning tests use mocks.
+Set the `RELEASES` binding `id` in `wrangler.provisioner.jsonc` to the namespace id first. CI checks the bundle and publishes it on a matching `worker-v<version>` tag. Resource provisioning tests use mocks.
+
+
+### Update a Worker
+
+Every Worker deployed by the wizard knows the wizard address (`KSEF_WIZARD_URL`). When the wizard's `/api/release` reports a newer version, the settings widget shows "Version X is available" with an **Update** button. It opens the wizard's `/update?worker=<address>` page, where the user pastes a Cloudflare API token. The wizard applies pending D1 migrations and uploads the new release to the same Worker, keeping its address, D1 and KV data and the `OWNER_KEY` and `CREDENTIAL_KEY` secrets.
 
 ## License
 

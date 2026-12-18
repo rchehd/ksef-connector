@@ -3,7 +3,9 @@ import { useOpenLink, useTheme, useToolData, type ResourceConfig } from 'sunpeak
 import { translatedError } from '../../../../../shared/errors';
 import { useLanguage } from '../../copy';
 import type { Copy } from '../../copy';
+import { connectorGuide } from './connector-guide';
 import { guide } from './guide';
+import { GuideView } from './guide-view';
 
 export const resource: ResourceConfig = {
   title: 'KSeF Connector setup',
@@ -21,26 +23,33 @@ interface Deployment {
   ownerKey: string;
 }
 
-const notes = [['guideFilled', 'guideAccount'], ['guideExpiry', 'guideContinue'], ['guidePermissions', 'guideCreate']] as const;
-
-function Guide({ t }: { t: Copy }) {
+function TokenGuide({ t }: { t: Copy }) {
   return <details className="mt-2">
     <summary className="link-primary">{t.showHow}</summary>
-    {guide.map((shot, index) => <figure className="mt-2 mb-3" key={index}>
-      <div className="position-relative border rounded overflow-hidden">
-        <img className="d-block w-100 h-auto" src={shot.src} width={shot.width} height={shot.height} alt={t[notes[index][1]]} />
-        {shot.marks.map((mark, key) => <span key={key} className="position-absolute border border-2 border-danger rounded"
-          style={{ left: `${mark.x}%`, top: `${mark.y}%`, width: `${mark.w}%`, height: `${mark.h}%` }}>
-          <span className="position-absolute top-50 end-100 translate-middle-y me-1 badge rounded-pill bg-danger">{mark.n}</span>
-        </span>)}
-      </div>
-      <figcaption className="small mt-2">
-        {notes[index].map((note, key) => <div className="d-flex align-items-start gap-2 mb-1" key={note}>
-          <span className="badge rounded-pill bg-danger mt-1">{index * 2 + key + 1}</span><span>{t[note]}</span>
-        </div>)}
-      </figcaption>
-    </figure>)}
+    <GuideView shots={guide} t={t} />
   </details>;
+}
+
+function ConnectorGuide({ t }: { t: Copy }) {
+  const sections = [[t.guideChatgpt, connectorGuide.chatgpt], [t.guideClaude, connectorGuide.claude]] as const;
+
+  if (sections.every(([, shots]) => !shots.length)) return null;
+
+  return <details className="mt-2">
+    <summary className="link-primary">{t.showHow}</summary>
+    {sections.map(([title, shots]) => shots.length > 0 && <section key={title}>
+      <h3 className="h6 mt-3 mb-0">{title}</h3>
+      <GuideView shots={shots} t={t} />
+    </section>)}
+  </details>;
+}
+
+function execCopy() {
+  try {
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  }
 }
 
 type Feedback = { kind: 'copied' } | { kind: 'error'; code?: string; text?: string };
@@ -53,7 +62,8 @@ function CopyField({ id, label, value, t, onCopy }: {
   return <div className="mb-3">
     <label className="form-label" htmlFor={id}>{label}</label>
     <div className="input-group">
-      <input className="form-control font-monospace" id={id} ref={field} readOnly value={value} autoComplete="off" />
+      <input className="form-control font-monospace" id={id} ref={field} readOnly value={value} autoComplete="off"
+        onFocus={event => event.currentTarget.select()} onClick={event => event.currentTarget.select()} />
       <button className="btn btn-outline-secondary" type="button" onClick={() => onCopy(field.current)}>{t.copy}</button>
     </div>
   </div>;
@@ -104,7 +114,7 @@ export function ConnectSetupResource() {
       setFeedback({ kind: 'copied' });
     } catch {
       field.select();
-      setFeedback({ kind: 'error', text: t.copyManual });
+      setFeedback(execCopy() ? { kind: 'copied' } : { kind: 'error', text: t.copyManual });
     }
   }
 
@@ -117,7 +127,7 @@ export function ConnectSetupResource() {
       <p className="text-body-secondary">{t.setupIntro}</p>
       <ol className="ps-3">
         <li className="mb-2">{t.noAccount} {link(output?.signupURL, t.createAccount)}</li>
-        <li className="mb-2">{link(output?.tokenURL, t.createToken)}<div className="form-text">{t.tokenHint}</div><Guide t={t} /></li>
+        <li className="mb-2">{link(output?.tokenURL, t.createToken)}<div className="form-text">{t.tokenHint}</div><TokenGuide t={t} /></li>
         <li className="mb-2">{t.pasteToken}</li>
       </ol>
       <form autoComplete="off" onSubmit={event => { event.preventDefault(); void deploy(); }}>
@@ -136,7 +146,7 @@ export function ConnectSetupResource() {
       <h2 className="h5 mt-4">{t.nextSteps}</h2>
       <ol className="ps-3 mb-0">
         <li className="mb-2">{link(output?.tokensURL, t.deleteToken)}<div className="form-text">{t.deleteTokenHint}</div></li>
-        <li className="mb-2">{t.addConnector}</li>
+        <li className="mb-2">{t.addConnector}<ConnectorGuide t={t} /></li>
         <li className="mb-2">{t.signIn}</li>
         <li className="mb-2">{t.openSettingsStep}</li>
       </ol>

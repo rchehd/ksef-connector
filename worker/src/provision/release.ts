@@ -25,36 +25,22 @@ export function hex(bytes: Uint8Array) {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export const releaseURL = /^https:\/\/github\.com\/rchehd\/ksef-connector\/releases\/download\/worker-v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\/ksef-worker\.json$/;
+export const releaseKey = /^worker-v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\/ksef-worker\.json$/;
 
-export async function loadRelease(url: string, digest: string, fetcher: typeof fetch) {
+export async function loadRelease(releases: KVNamespace, key: string, digest: string) {
   const invalid = () => new AppError('invalid_release', 'The pinned KSeF Worker package could not be verified.', 502);
-  const response = await fetcher(url, { signal: AbortSignal.timeout(30_000) });
-  if (!response.ok || !response.body) throw invalid();
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  for (;;) {
-    const chunk = await reader.read();
-    if (chunk.done) break;
-    length += chunk.value.length;
-    if (length > 8 * 1024 * 1024) {
-      await reader.cancel();
-      throw invalid();
-    }
-    chunks.push(chunk.value);
-  }
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
-  }
+  let bytes: ArrayBuffer | null;
+  try { bytes = await releases.get(key, 'arrayBuffer'); }
+  catch { throw invalid(); }
+
+  if (!bytes || bytes.byteLength > 8 * 1024 * 1024) throw invalid();
   if (hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))) !== digest) throw invalid();
+
   let content: unknown;
   try { content = JSON.parse(new TextDecoder().decode(bytes)); }
   catch { throw invalid(); }
+
   const release = releaseSchema.safeParse(content);
-  if (!release.success || !url.endsWith(`/worker-v${release.data.version}/ksef-worker.json`)) throw invalid();
+  if (!release.success || key !== `worker-v${release.data.version}/ksef-worker.json`) throw invalid();
   return release.data;
 }

@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { useTheme, useToolData, type ResourceConfig } from 'sunpeak';
+import { useEffect, useRef, useState } from 'react';
+import { useApp, useOpenLink, useTheme, useToolData, useUpdateModelContext, type ResourceConfig } from 'sunpeak';
 import { translatedError } from '../../../../../shared/errors';
 import { isLanguage, languages } from '../../../../../shared/language';
 import type { LanguagePreference } from '../../../../../shared/language';
@@ -23,11 +23,28 @@ interface Settings extends LanguageSettings {
   lastSync?: string | null;
   lastSyncError?: string | null;
   previewCount?: number;
+  version?: string;
+  update?: { version: string; url: string };
 }
 
 type Success = 'ownerLoaded' | 'credentialsSaved' | 'accessVerified' | 'languageSaved' | 'alertsPaused' | 'alertsEnabled' | 'disconnectedSuccess';
 type Feedback = { kind: 'success'; key: Success } | { kind: 'preview'; count: number } |
   { kind: 'error'; code?: string; text?: string };
+
+const contextChanges: Partial<Record<Success, (state: Settings) => string>> = {
+  credentialsSaved: state => `connected to ${state.environment}, NIP ${state.nip}`,
+  disconnectedSuccess: () => 'KSeF disconnected',
+  alertsEnabled: () => 'alerts enabled',
+  alertsPaused: () => 'alerts paused',
+  languageSaved: state => `language ${state.language}`,
+};
+
+function contextText(success: Success | undefined, state: Settings) {
+  const change = success && contextChanges[success]?.(state);
+  if (!change) return undefined;
+
+  return `KSeF Connector settings changed: ${change}.`;
+}
 
 export function WorkerSettingsResource() {
   const { output } = useToolData<unknown, Settings>();
@@ -39,6 +56,10 @@ export function WorkerSettingsResource() {
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const owner = useRef<HTMLInputElement>(null);
+  const app = useApp();
+  const openLink = useOpenLink();
+  const updateModelContext = useUpdateModelContext();
+  const [session, setSession] = useState<string>();
   const theme = useTheme();
   const state = updated ?? output;
   const { language, detected, copy: t } = useLanguage(state);
@@ -46,8 +67,19 @@ export function WorkerSettingsResource() {
   const selectedMethod = method ?? state?.method ?? 'token';
   const origin = document.querySelector<HTMLMetaElement>('meta[name="ksef-worker-origin"]')?.content;
 
+  useEffect(() => {
+    if (!app) return;
+    const read = (result: { _meta?: Record<string, unknown> }) => {
+      const value = result._meta?.['ksef/session'];
+      if (typeof value === 'string') setSession(value);
+    };
+    app.addEventListener('toolresult', read);
+
+    return () => app.removeEventListener('toolresult', read);
+  }, [app]);
+
   async function send(path: string, method: 'GET' | 'POST' | 'DELETE', body?: FormData | string, success?: Success) {
-    if (!origin || pending || !owner.current?.reportValidity()) return;
+    if (!origin || pending || (!session && !owner.current?.reportValidity())) return;
     setPending(true);
     try {
       const target = new URL(path, origin);
@@ -56,7 +88,7 @@ export function WorkerSettingsResource() {
         setFeedback({ kind: 'error', text: t.openSettings });
         return;
       }
-      const headers = new Headers({ Authorization: `Bearer ${owner.current.value}` });
+      const headers = new Headers({ Authorization: `Bearer ${session ?? owner.current?.value}` });
       if (detected) headers.set('Accept-Language', detected);
       if (typeof body === 'string') headers.set('Content-Type', 'application/json');
       const request: RequestInit = { method, headers, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' };
@@ -64,10 +96,13 @@ export function WorkerSettingsResource() {
       const reply = await fetch(target, request);
       const result = await reply.json() as Settings & { error?: string; message?: string };
       if (!reply.ok) {
+        if (reply.status === 401) setSession(undefined);
         setFeedback({ kind: 'error', code: result.error, text: result.message });
         return;
       }
       setUpdated(result);
+      const change = contextText(success, result);
+      if (change) void updateModelContext({ content: [{ type: 'text', text: change }] }).catch(() => undefined);
       if (path === '/api/language') setLanguageDraft(undefined);
       setFeedback(result.previewCount !== undefined ? { kind: 'preview', count: result.previewCount } :
         success ? { kind: 'success', key: success } : undefined);
@@ -93,16 +128,23 @@ export function WorkerSettingsResource() {
 
   return <main lang={language} className="p-3 p-sm-4 bg-body text-body" data-bs-theme={theme}>
     <h1 className="h4">{t.settings}</h1>
+    {state?.version && <p className="text-body-secondary">{t.version} {state.version}</p>}
+    {state?.update && <div className="alert alert-info" role="status">
+      <p className="mb-2">{t.updateAvailable(state.update.version)}</p>
+      <button type="button" className="btn btn-primary btn-sm" onClick={() => void openLink({ url: state.update!.url })
+        .catch(() => setFeedback({ kind: 'error', text: t.openFailed }))}>{t.update}</button>
+      <p className="small mt-2 mb-0">{t.updateHint}</p>
+    </div>}
     {state?.mockMode && <p className="text-body-secondary">{t.demo}</p>}
     <p role="status">{state?.connected ? `${t.connected} ${environment}${state.nip ? ` · NIP ${state.nip}` : ''}` : t.disconnected}</p>
     {state?.certificateExpiry && <p className="text-body-secondary">{t.expires} {state.certificateExpiry}</p>}
     {state?.lastConnectionCheck && <p className="text-body-secondary">{t.checked} {new Date(state.lastConnectionCheck).toLocaleString(language)}</p>}
-    <div className="mb-3">
+    {!session && <div className="mb-3">
       <label className="form-label" htmlFor="owner-access">{t.ownerCode}</label>
       <input className="form-control" id="owner-access" ref={owner} type="password" autoComplete="off" minLength={32} maxLength={256} required />
-      {state?.connected && !state.nip && <button className="btn btn-link px-0" type="button" disabled={pending}
-        onClick={() => void send('/api/settings', 'GET', undefined, 'ownerLoaded')}>{t.loadCompany}</button>}
-    </div>
+    </div>}
+    {state?.connected && !state.nip && <button className="btn btn-link px-0 mb-3" type="button" disabled={pending}
+      onClick={() => void send('/api/settings', 'GET', undefined, 'ownerLoaded')}>{t.loadCompany}</button>}
     <div className="mb-3">
       <label className="form-label" htmlFor="ksef-language">{t.language}</label>
       <div className="d-flex flex-wrap gap-2">

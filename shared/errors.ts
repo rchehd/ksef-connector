@@ -175,6 +175,16 @@ const translations = {
   migration: [
     'Cloudflare nie potwierdził migracji bazy D1.', 'Cloudflare не підтвердив міграцію бази D1.', 'Cloudflare не подтвердил миграцию базы D1.',
   ],
+  worker_not_found: [
+    'Ten Worker nie jest na koncie Cloudflare tego tokenu. Utwórz token na koncie, na którym jest Worker.',
+    'Цього Worker немає в акаунті Cloudflare для цього токена. Створіть токен в акаунті, де розміщено Worker.',
+    'Этого Worker нет в аккаунте Cloudflare этого токена. Создайте токен в аккаунте, где размещён Worker.',
+  ],
+  update: [
+    'Nie udało się zaktualizować Workera. Nadal działa poprzednia wersja.',
+    'Не вдалося оновити Worker. Він і далі працює на попередній версії.',
+    'Не удалось обновить Worker. Он продолжает работать на прежней версии.',
+  ],
   deployment_unfinished: [
     'Wdrożenie nie zostało ukończone. Sprawdź panel Cloudflare przed ponowną próbą.',
     'Розгортання не завершилося. Перевірте панель Cloudflare перед повторною спробою.',
