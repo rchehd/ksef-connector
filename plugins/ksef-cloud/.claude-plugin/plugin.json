@@ -6,6 +6,7 @@
   "author": {
     "name": "Roman Chekhaniuk"
   },
+  "icon": "./assets/logo.png",
   "repository": "https://github.com/rchehd/ksef-connector",
   "keywords": [
     "ksef",

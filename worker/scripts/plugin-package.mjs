@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
@@ -24,8 +24,10 @@ function json(path) {
 
 function lint(directory) {
   const entries = readdirSync(directory, { withFileTypes: true });
-  if (entries.length !== 2 || entries.some(entry => !entry.isFile() || !['plugin.json', 'mcp.json'].includes(entry.name))) {
-    throw new Error('The KSeF plugin bundle must have regular plugin.json and mcp.json files at its root.');
+  const files = entries.filter(entry => entry.isFile()).map(entry => entry.name).sort().join();
+  const others = entries.filter(entry => !entry.isFile());
+  if (files !== 'mcp.json,plugin.json' || others.some(entry => !entry.isDirectory() || entry.name !== 'assets')) {
+    throw new Error('The KSeF plugin bundle must have regular plugin.json and mcp.json files and an optional assets folder.');
   }
   const ajv = new Ajv2020({ allErrors: true });
   const manifest = json(resolve(directory, 'plugin.json'));
@@ -72,6 +74,11 @@ function lintSource() {
   if (exists(resolve(root, 'mcp.json')) || !exists(resolve(root, 'skills/connect-worker/SKILL.md'))) {
     throw new Error('Codex connects through the connect-worker skill; keep a fixed-URL mcp.json out of the package.');
   }
+  const { logo, logoDark, composerIcon } = agent.extensions?.['com.openai']?.interface ?? {};
+  const icons = [claude.icon, logo, logoDark, composerIcon];
+  if (icons.some(icon => typeof icon !== 'string' || !icon.startsWith('./assets/') || !exists(resolve(root, icon)))) {
+    throw new Error('Set the Claude icon and the Codex logo, logoDark and composerIcon to files in ./assets/.');
+  }
   console.log(`KSeF plugin source ${version} passed the Claude and Codex package checks in ${root}`);
 }
 
@@ -82,6 +89,7 @@ try {
     const url = endpoint(input ?? mockEndpoint);
     mkdirSync(target, { recursive: true });
     copyFileSync(source, resolve(target, 'plugin.json'));
+    cpSync(new URL('assets', source), resolve(target, 'assets'), { recursive: true });
     writeFileSync(resolve(target, 'mcp.json'), JSON.stringify({
       $schema: mcpSchema,
       mcpServers: { ksef: { type: 'streamable-http', url } },

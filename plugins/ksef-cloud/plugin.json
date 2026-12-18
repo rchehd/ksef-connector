@@ -9,7 +9,10 @@
         "displayName": "KSeF",
         "shortDescription": "Read KSeF invoices from your own Worker",
         "category": "Productivity",
-        "defaultPrompt": "Open KSeF settings."
+        "defaultPrompt": "Open KSeF settings.",
+        "logo": "./assets/logo.png",
+        "logoDark": "./assets/logo-dark.png",
+        "composerIcon": "./assets/logo.png"
       }
     }
   }
