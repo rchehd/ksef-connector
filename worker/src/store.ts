@@ -139,6 +139,57 @@ export async function cacheXml(env: Env, connection: Connection, number: string,
   ]);
 }
 
+export async function readMark(env: Env, connection: Connection, number: string) {
+  const scope = scopeOf(connection);
+  const row = await env.DB.prepare('SELECT paid_on, sealed_note FROM payment_marks WHERE scope = ? AND ksef_number = ?')
+    .bind(scope, number).first<{ paid_on: string; sealed_note: string | null }>();
+
+  if (!row) return undefined;
+
+  let note: string | undefined;
+  try {
+    note = row.sealed_note ? openText(env, row.sealed_note, `${scope}:${number}:note`) : undefined;
+  } catch {
+    note = undefined;
+  }
+
+  return { paidOn: row.paid_on, note };
+}
+
+export async function readMarks(env: Env, connection: Connection, numbers: string[]) {
+  const marks = new Map<string, string>();
+  const scope = scopeOf(connection);
+
+  for (let start = 0; start < numbers.length; start += 50) {
+    const chunk = numbers.slice(start, start + 50);
+    const rows = await env.DB.prepare(`SELECT ksef_number, paid_on FROM payment_marks
+      WHERE scope = ? AND ksef_number IN (${chunk.map(() => '?').join(', ')})`)
+      .bind(scope, ...chunk).all<{ ksef_number: string; paid_on: string }>();
+
+    for (const row of rows.results) marks.set(row.ksef_number, row.paid_on);
+  }
+
+  return marks;
+}
+
+export async function saveMark(env: Env, connection: Connection, number: string, paidOn: string, note?: string) {
+  const scope = scopeOf(connection);
+  const sealed = note ? sealText(env, note, `${scope}:${number}:note`) : null;
+  const result = await env.DB.prepare(`INSERT INTO payment_marks(scope, ksef_number, paid_on, sealed_note, updated_at)
+    SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM connection WHERE version = ?)
+    ON CONFLICT(scope, ksef_number) DO UPDATE SET paid_on = excluded.paid_on, sealed_note = excluded.sealed_note,
+      updated_at = excluded.updated_at`)
+    .bind(scope, number, paidOn, sealed, Date.now(), connection.version).run();
+
+  if (!result.meta.changes && (await readConnection(env))?.version !== connection.version) {
+    throw new AppError('settings_changed', 'The connection changed. Refresh settings and retry.', 409);
+  }
+}
+
+export async function deleteMark(env: Env, connection: Connection, number: string) {
+  await env.DB.prepare('DELETE FROM payment_marks WHERE scope = ? AND ksef_number = ?').bind(scopeOf(connection), number).run();
+}
+
 export async function setChecked(env: Env, version: string) {
   await env.DB.prepare('UPDATE connection SET checked_at = ? WHERE slot = 1 AND version = ?')
     .bind(new Date().toISOString(), version).run();

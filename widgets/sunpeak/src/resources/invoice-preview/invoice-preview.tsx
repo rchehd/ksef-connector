@@ -24,6 +24,7 @@ interface Invoice {
   ksefUrl?: string;
   message?: string;
   messageCode?: string;
+  payment?: { status: 'paid' | 'unpaid' | 'overdue'; source?: 'invoice' | 'manual'; paidOn?: string };
   lines?: Array<{ description?: string; quantity?: string; unit?: string; net?: string; gross?: string; taxRate?: string }>;
 }
 
@@ -72,7 +73,7 @@ function lineText(invoice: Invoice) {
 function listContext(list: InvoiceList) {
   const lines = list.invoices.slice(0, 20).map(invoice => [
     lineText(invoice), invoice.seller ?? '', invoice.issueDate ?? '', amount(invoice),
-  ].join(' | '));
+  ].join(' | ') + (invoice.payment?.status === 'paid' ? ' | paid' : ''));
 
   return [
     `KSeF invoices widget now shows ${list.direction ?? 'incoming'} invoices from ${list.fromDate ?? ''} to ${list.toDate ?? ''}, ` +
@@ -85,9 +86,16 @@ function historyContext(history: History) {
   return `KSeF notification history page ${(history.page ?? 0) + 1}, ${history.notifications.length} entries.`;
 }
 
+function paymentContext(payment: Invoice['payment']) {
+  if (!payment) return '';
+  const detail = [payment.source, payment.paidOn].filter(Boolean).join(', ');
+
+  return `, payment: ${payment.status}${detail ? ` (${detail})` : ''}`;
+}
+
 function detailContext(invoice: Invoice) {
   return `KSeF invoice widget now shows invoice ${lineText(invoice)} from ${invoice.seller ?? ''}, ` +
-    `issued ${invoice.issueDate ?? ''}, gross ${amount(invoice)}.`;
+    `issued ${invoice.issueDate ?? ''}, gross ${amount(invoice)}${paymentContext(invoice.payment)}.`;
 }
 
 function previewContext(result: Preview) {
@@ -139,7 +147,51 @@ function LineItems({ lines, t }: { lines: Line[]; t: Copy }) {
   </>;
 }
 
-function InvoiceDetails({ invoice, t, language }: { invoice: Invoice; t: Copy; language: Language }) {
+function PaymentStatus({ invoice, t, pending, onMark, onUnmark }: {
+  invoice: Invoice; t: Copy; pending: boolean; onMark: () => void; onUnmark: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const payment = invoice.payment;
+
+  if (!payment) return null;
+
+  const paidText = ['✓ ' + t.paid, payment.paidOn].filter(Boolean).join(' · ');
+  const dueText = payment.status === 'overdue' ? '! ' + t.overdue : '✕ ' + t.unpaid;
+  const prefix = <span className="visually-hidden">{t.payment}: </span>;
+
+  if (payment.source === 'invoice') return <div className="mt-2">
+    {prefix}<span className="badge text-bg-success">{paidText}</span>
+    <small className="d-block text-body-secondary">{t.paidInInvoice}</small>
+  </div>;
+
+  if (!workerOrigin) {
+    const label = payment.status === 'paid' ? paidText : dueText;
+
+    return <div className="mt-2">
+      {prefix}<span className={`badge ${payment.status === 'paid' ? 'text-bg-success' : 'text-bg-danger'}`}>{label}</span>
+    </div>;
+  }
+
+  return <div className="mt-2">
+    {prefix}
+    {payment.status === 'paid' ? (confirming ? <span className="d-inline-flex flex-wrap align-items-center gap-2 justify-content-sm-end">
+      <span>{t.unmarkConfirm}</span>
+      <button type="button" className="btn btn-outline-danger btn-sm" disabled={pending}
+        onClick={() => { setConfirming(false); onUnmark(); }}>{t.yes}</button>
+      <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setConfirming(false)}>{t.no}</button>
+    </span> : <button type="button" className="btn btn-success btn-sm" disabled={pending}
+      onClick={() => setConfirming(true)}>{paidText}</button>) :
+      <button type="button" className="btn btn-danger btn-sm" disabled={pending} title={t.markPaid}
+        aria-label={`${payment.status === 'overdue' ? t.overdue : t.unpaid}. ${t.markPaid}`} onClick={onMark}>
+        {dueText}
+      </button>}
+    <small className="d-block text-body-secondary">{t.paymentLocal}</small>
+  </div>;
+}
+
+function InvoiceDetails({ invoice, t, language, pending, onMark, onUnmark }: {
+  invoice: Invoice; t: Copy; language: Language; pending: boolean; onMark: () => void; onUnmark: () => void;
+}) {
   const details = [
     { label: t.supplier, value: invoice.seller },
     { label: t.buyer, value: invoice.buyer },
@@ -154,7 +206,8 @@ function InvoiceDetails({ invoice, t, language }: { invoice: Invoice; t: Copy; l
         <h1 className="k-title text-break mb-1">{invoice.invoiceNumber || invoice.ksefNumber}</h1>
         <p className="small text-body-secondary text-break mb-0">{invoice.ksefNumber}</p>
       </div>
-      <div className="text-sm-end"><p className="small text-body-secondary mb-1">{t.grossTotal}</p><p className="h5 mb-0">{amount(invoice)}</p></div>
+      <div className="text-sm-end"><p className="small text-body-secondary mb-1">{t.grossTotal}</p><p className="h5 mb-0">{amount(invoice)}</p>
+        <PaymentStatus invoice={invoice} t={t} pending={pending} onMark={onMark} onUnmark={onUnmark} /></div>
     </header>
     <dl className="row row-cols-1 row-cols-sm-2 border-top pt-3 mb-2">
       {details.map(({ label, value }) => <div className="col" key={label}>
@@ -172,8 +225,8 @@ function InvoiceDetails({ invoice, t, language }: { invoice: Invoice; t: Copy; l
   </article>;
 }
 
-function InvoiceRows({ invoices, empty, onOpen }: {
-  invoices: (Invoice | Notification)[]; empty: string; onOpen?: (number: string) => void;
+function InvoiceRows({ invoices, empty, onOpen, t }: {
+  invoices: (Invoice | Notification)[]; empty: string; onOpen?: (number: string) => void; t: Copy;
 }) {
   if (!invoices.length) return <p className="text-body-secondary mb-0">
     {empty}
@@ -190,7 +243,10 @@ function InvoiceRows({ invoices, empty, onOpen }: {
         </div>
         <div className="small text-body-secondary">{[invoice.seller, 'notifiedAt' in invoice ? invoice.notifiedAt : invoice.issueDate].filter(Boolean).join(' · ')}</div>
       </div>
-      <span className="text-nowrap text-end">{amount(invoice)}</span>
+      <div className="text-end">
+        <span className="text-nowrap">{amount(invoice)}</span>
+        {invoice.payment?.status === 'paid' && <div><span className="badge text-bg-success">✓ {t.paid}</span></div>}
+      </div>
     </li>)}
   </ul>;
 }
@@ -247,6 +303,26 @@ export function InvoicePreviewResource() {
     finally { setPending(false); }
   }
 
+  async function setPayment(name: 'ksef_mark_paid' | 'ksef_unmark_paid', number: string) {
+    if (pending) return;
+    setPending(true);
+    setError('');
+    try {
+      const result = await call({ name, arguments: { ksef_number: number } });
+
+      if (result?.isError || !result?.structuredContent) {
+        const code = result?.structuredContent?.error;
+        throw new Error(translatedError(language, typeof code === 'string' ? code : undefined, t.invoiceError));
+      }
+      const invoice = result.structuredContent as Invoice;
+
+      if (selected && detail) setDetail({ parent: detail.parent, invoice });
+      else if (output) setResults({ initial: output, result: invoice });
+      announce(detailContext(invoice));
+    } catch (reason) { setError(reason instanceof Error ? reason.message : t.invoiceError); }
+    finally { setPending(false); }
+  }
+
   const open = workerOrigin ? (number: string) => void load('ksef_get_invoice', { ksef_number: number }, true) : undefined;
   const selected = detail && detail.parent === current ? detail.invoice : undefined;
 
@@ -261,11 +337,13 @@ export function InvoicePreviewResource() {
           !current || Array.isArray(current) ? <p className="text-body-secondary mb-0" role="status">{t.loading}</p> :
           selected ? <>
             <button type="button" className="btn btn-link ps-0 mb-2" onClick={() => setDetail(undefined)}>{t.back}</button>
-            <InvoiceDetails invoice={selected} language={language} t={t} />
+            <InvoiceDetails invoice={selected} language={language} t={t} pending={pending}
+              onMark={() => void setPayment('ksef_mark_paid', selected.ksefNumber)}
+              onUnmark={() => void setPayment('ksef_unmark_paid', selected.ksefNumber)} />
           </> :
           'notifications' in current ? <section>
             <h1 className="k-title mb-3">{t.history}</h1>
-            <InvoiceRows invoices={current.notifications} empty={t.noNotifications} onOpen={open} />
+            <InvoiceRows invoices={current.notifications} empty={t.noNotifications} onOpen={open} t={t} />
             {workerOrigin && <Pages {...current} t={t} pending={pending} select={page => void load('ksef_open_history', { page })} />}
           </section> :
           'invoices' in current ? <section>
@@ -292,14 +370,16 @@ export function InvoicePreviewResource() {
                   void load('ksef_list_invoices', Object.fromEntries(new FormData(parent).entries()));
                 }}>{t.filter}</button></div>
             </form>}
-            <InvoiceRows invoices={current.invoices} empty={t.noInvoices} onOpen={open} />
+            <InvoiceRows invoices={current.invoices} empty={t.noInvoices} onOpen={open} t={t} />
             {workerOrigin && <Pages {...current} t={t} pending={pending} select={page => void load('ksef_list_invoices', {
               direction: current.direction, from_date: current.fromDate, to_date: current.toDate, page,
             })} />}
             {(current.isTruncated || (!workerOrigin && current.nextPage != null)) && <p className="small text-body-secondary mt-2 mb-0">
               {t.moreInvoices}
             </p>}
-          </section> : <InvoiceDetails invoice={current} language={language} t={t} />}
+          </section> : <InvoiceDetails invoice={current} language={language} t={t} pending={pending}
+            onMark={() => void setPayment('ksef_mark_paid', current.ksefNumber)}
+            onUnmark={() => void setPayment('ksef_unmark_paid', current.ksefNumber)} />}
       </div>
     </div>
   </main>;

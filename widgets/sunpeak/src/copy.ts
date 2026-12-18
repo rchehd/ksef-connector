@@ -63,6 +63,16 @@ const en = {
   connectorClaudeContinue: 'Select Continue, then sign in with the owner access code and allow access.',
   version: 'Wersja', updateAvailable: (version: string) => `Dostępna jest wersja ${version}.`, update: 'Zaktualizuj',
   updateHint: 'Strona aktualizacji otworzy się w przeglądarce. Potrzebujesz tokenu dostępu Cloudflare; adres konektora, logowanie i dane KSeF pozostaną bez zmian.',
+  payment: 'Payment',
+  paid: 'Paid',
+  unpaid: 'Not paid',
+  overdue: 'Overdue',
+  paidInInvoice: 'Paid according to the invoice',
+  markPaid: 'Mark as paid',
+  unmarkConfirm: 'Remove the payment mark?',
+  yes: 'Yes',
+  no: 'No',
+  paymentLocal: 'Payment marks stay in your Worker and are not sent to KSeF.',
 };
 
 const pl: typeof en = {
@@ -126,6 +136,16 @@ const pl: typeof en = {
   connectorClaudeContinue: 'Wybierz Continue, zaloguj się kodem dostępu właściciela i zezwól na dostęp.',
   version: 'Версія', updateAvailable: (version: string) => `Доступна версія ${version}.`, update: 'Оновити',
   updateHint: 'Сторінка оновлення відкриється в браузері. Знадобиться токен доступу Cloudflare; адреса конектора, вхід і дані KSeF залишаться тими самими.',
+  payment: 'Płatność',
+  paid: 'Opłacona',
+  unpaid: 'Nieopłacona',
+  overdue: 'Przeterminowana',
+  paidInInvoice: 'Opłacona według faktury',
+  markPaid: 'Oznacz jako opłaconą',
+  unmarkConfirm: 'Usunąć oznaczenie płatności?',
+  yes: 'Tak',
+  no: 'Nie',
+  paymentLocal: 'Oznaczenia płatności zostają w Twoim Workerze i nie trafiają do KSeF.',
 };
 
 const uk: typeof en = {
@@ -190,6 +210,16 @@ const uk: typeof en = {
   connectorClaudeContinue: 'Виберіть Continue, увійдіть кодом доступу власника й дозвольте доступ.',
   version: 'Версия', updateAvailable: (version: string) => `Доступна версия ${version}.`, update: 'Обновить',
   updateHint: 'Страница обновления откроется в браузере. Понадобится токен доступа Cloudflare; адрес коннектора, вход и данные KSeF останутся прежними.',
+  payment: 'Оплата',
+  paid: 'Оплачена',
+  unpaid: 'Не оплачена',
+  overdue: 'Прострочена',
+  paidInInvoice: 'Оплачена згідно з фактурою',
+  markPaid: 'Позначити оплаченою',
+  unmarkConfirm: 'Зняти позначку оплати?',
+  yes: 'Так',
+  no: 'Ні',
+  paymentLocal: "Позначки оплати зберігаються у вашому Worker'і й не надсилаються в KSeF.",
 };
 
 const ru: typeof en = {
@@ -254,6 +284,16 @@ const ru: typeof en = {
   connectorClaudeContinue: 'Выберите Continue, войдите кодом доступа владельца и разрешите доступ.',
   version: 'Version', updateAvailable: (version: string) => `Version ${version} is available.`, update: 'Update',
   updateHint: 'The update page opens in your browser. You need a Cloudflare access token; your connector address, sign-in and KSeF credentials stay the same.',
+  payment: 'Оплата',
+  paid: 'Оплачена',
+  unpaid: 'Не оплачена',
+  overdue: 'Просрочена',
+  paidInInvoice: 'Оплачена согласно фактуре',
+  markPaid: 'Отметить оплаченной',
+  unmarkConfirm: 'Снять отметку об оплате?',
+  yes: 'Да',
+  no: 'Нет',
+  paymentLocal: 'Отметки об оплате хранятся в вашем Worker и не отправляются в KSeF.',
 };
 
 export const copies = { en, pl, uk, ru };

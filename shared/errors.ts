@@ -190,6 +190,11 @@ const translations = {
     'Розгортання не завершилося. Перевірте панель Cloudflare перед повторною спробою.',
     'Развёртывание не завершилось. Проверьте панель Cloudflare перед повторной попыткой.',
   ],
+  paid_in_invoice: [
+    'Ta faktura jest już oznaczona jako opłacona w danych faktury.',
+    'Ця фактура вже позначена оплаченою в даних фактури.',
+    'Этот счёт уже отмечен оплаченным в данных фактуры.',
+  ],
   internal_error: [
     'KSeF Connector nie mógł wykonać operacji.', 'KSeF Connector не зміг виконати дію.', 'KSeF Connector не смог выполнить действие.',
   ],
