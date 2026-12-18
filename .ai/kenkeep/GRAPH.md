@@ -1,11 +1,11 @@
 ---
 schema_version: 3
-nodes_hash: 'sha256:6c6aeefbb49d99aa14d4efdb842ea203903ec114a41a567c0b11293e08d4d4b0'
-node_count: 17
+nodes_hash: 'sha256:81891cfd44b2b8c14a3918cead54af8412c430a6c60caf37acdee2467ff57647'
+node_count: 18
 ---
 # kenkeep Graph
 
-Total nodes: 17
+Total nodes: 18
 
 ## map-codex-plugin-package
 
@@ -32,6 +32,15 @@ Total nodes: 17
 - **tags:** notifications, alerts, d1
 - **relates_to:** map-ksef-data-storage, map-ksef-language-setting
 - **derived_from:** f6901497-26a5-4bc7-872e-4428fda1cfce:map:2
+
+## map-invoice-payment-marks-are-stored-only-in-the-worker
+
+- **kind:** map
+- **title:** Invoice payment marks are stored only in the Worker
+- **path:** worker/map-invoice-payment-marks-are-stored-only-in-the-worker.md
+- **tags:** payments, d1, mcp, widgets
+- **relates_to:** map-ksef-worker-overview, map-ksef-data-storage
+- **derived_from:** f6901497-26a5-4bc7-872e-4428fda1cfce:map:0
 
 ## map-ksef-data-storage
 
