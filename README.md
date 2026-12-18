@@ -34,7 +34,7 @@ In Claude Code, add the marketplace and install the plugin. Claude Code asks for
 /plugin install ksef-cloud@keledones-accounting
 ```
 
-Codex does not support a per-user address in plugin MCP config, so the plugin brings the `connect-worker` skill instead. Install the plugin from `/plugins`, then add the Worker and sign in:
+Both packages also connect `ksef-setup`, the setup widget at the fixed wizard address. Codex does not support a per-user address in plugin MCP config, so the plugin brings the `connect-worker` skill instead. Install the plugin from `/plugins`, then add the Worker and sign in:
 
 ```sh
 codex plugin marketplace add rchehd/keledones-accounting
@@ -61,7 +61,9 @@ The marketplace pull request needs the `MARKETPLACE_TOKEN` repository secret: a 
 
 ## Connect a Worker
 
-Open the deployment wizard and follow its link to create a Cloudflare API token with the permissions filled in. Limit the token to one account, paste it into the wizard, and delete it in Cloudflare after deployment. The wizard uses the token once and does not store it. It creates the Worker, D1 and KV in that account. Save the MCP address and owner access code shown after deployment. Add the address in Codex or Claude, approve access on the Worker’s sign-in page, then open the **KSeF Connector settings** widget in the chat to save a KSeF token or certificate. [Codex](https://developers.openai.com/plugins/deploy/connect-chatgpt) · [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+In Claude or ChatGPT with the plugin installed, connect **KSeF Connector setup** among the plugin's connectors and ask to connect KSeF. The setup widget opens in the chat and does what the wizard page below does: it links to Cloudflare sign-up and the token form, deploys with the pasted token, and shows the MCP address and owner access code with copy buttons. The widget sends the token straight to the wizard, never through the chat.
+
+Without the plugin, open the deployment wizard and follow its link to create a Cloudflare API token with the permissions filled in. Limit the token to one account, paste it into the wizard, and delete it in Cloudflare after deployment. The wizard uses the token once and does not store it. It creates the Worker, D1 and KV in that account. Save the MCP address and owner access code shown after deployment. Add the address in Codex or Claude, approve access on the Worker’s sign-in page, then open the **KSeF Connector settings** widget in the chat to save a KSeF token or certificate. [Codex](https://developers.openai.com/plugins/deploy/connect-chatgpt) · [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
 
 In the **KSeF Connector settings** widget (plugin settings in the chat, not settings in the KSeF system), keep **Automatic** to follow the client language or choose English, Polish, Ukrainian or Russian. Save the selection with your owner access code. In automatic mode, scheduled notifications use the last saved client language when the scheduled call supplies none.
 

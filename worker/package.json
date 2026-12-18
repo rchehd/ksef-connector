@@ -28,6 +28,7 @@
     "build": "npm --prefix ../widgets/sunpeak ci && npm run build:widgets",
     "preverify:bundle": "npm run build:widgets",
     "verify:bundle": "wrangler deploy --dry-run --outdir dist",
+    "preverify:provisioner": "npm run build:widgets",
     "verify:provisioner": "wrangler deploy --dry-run --config wrangler.provisioner.jsonc",
     "deploy": "npm run build && npm run db:remote && wrangler deploy"
   },

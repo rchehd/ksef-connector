@@ -9,19 +9,15 @@ import {
   activeConnection, addInvoiceLinks, checkConnection, getHistory, getInvoice, invoiceClient, pollIncoming, settings,
 } from './service';
 import { confirmDelivery, readLanguage } from './store';
-import { dateOnly, escapeHTML, idPattern, ksefReference, publicError } from './types';
+import { dateOnly, idPattern, ksefReference, publicError } from './types';
 import type { Env } from './types';
+import { screen, widget } from './widget';
 
 const setupURI = 'ui://ksef/settings.html';
 const invoiceURI = 'ui://ksef/invoice-preview.html';
-const mimeType = 'text/html;profile=mcp-app';
 const readOnly = { readOnlyHint: true };
 const journalWrite = { destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const page = z.number().int().min(0).max(499).optional().default(0);
-
-function widget(uri: string) {
-  return { ui: { resourceUri: uri } };
-}
 
 function output<T extends Record<string, unknown>>(action: () => Promise<T>) {
   return async () => {
@@ -34,15 +30,6 @@ function output<T extends Record<string, unknown>>(action: () => Promise<T>) {
       return { isError: true, content: [{ type: 'text' as const, text: error.message }], structuredContent: { error: error.code } };
     }
   };
-}
-
-function screen(server: McpServer, name: string, uri: string, html: string, origin: string) {
-  server.registerResource(name, uri, { mimeType }, async () => ({
-    contents: [{
-      uri, mimeType, text: html.replaceAll('__KSEF_WORKER_ORIGIN__', () => escapeHTML(origin)),
-      _meta: { ui: { csp: { connectDomains: [origin] } } },
-    }],
-  }));
 }
 
 export async function serveMcp(request: Request, env: Env) {

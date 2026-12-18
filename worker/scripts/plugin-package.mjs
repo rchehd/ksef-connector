@@ -67,12 +67,23 @@ function lintSource() {
       agent.version !== version || claude.version !== version) {
     throw new Error('Both plugin manifests must share the name, description and Worker version.');
   }
-  if (claude.userConfig?.worker_url?.required !== true || Object.keys(servers).length !== 1 ||
-      servers.ksef?.type !== 'http' || servers.ksef.url !== '${user_config.worker_url}' || servers.ksef.headers !== undefined) {
-    throw new Error('.mcp.json must define only the ksef HTTP server at the required worker_url option.');
+  const { ksef, 'ksef-setup': setup, ...others } = servers;
+  if (claude.userConfig?.worker_url?.required !== true || Object.keys(others).length ||
+      ksef?.type !== 'http' || ksef.url !== '${user_config.worker_url}' || ksef.headers !== undefined) {
+    throw new Error('.mcp.json must define the ksef HTTP server at the required worker_url option and the ksef-setup server.');
   }
-  if (exists(resolve(root, 'mcp.json')) || !exists(resolve(root, 'skills/connect-worker/SKILL.md'))) {
-    throw new Error('Codex connects through the connect-worker skill; keep a fixed-URL mcp.json out of the package.');
+  const codex = json(resolve(root, 'mcp.json'));
+  const ajv = new Ajv2020({ allErrors: true });
+  if (!ajv.validate(json(new URL('./schemas/mcp.schema.json', import.meta.url)), codex)) {
+    throw new Error(`mcp.json violates Agent Plugins 1.0.0: ${ajv.errorsText(ajv.errors)}`);
+  }
+  const { 'ksef-setup': codexSetup, ...codexOthers } = codex.mcpServers ?? {};
+  if (setup?.type !== 'http' || setup.headers !== undefined || codexSetup?.type !== 'streamable-http' ||
+      codexSetup.headers !== undefined || Object.keys(codexOthers).length || endpoint(setup.url) !== endpoint(codexSetup.url)) {
+    throw new Error('Both MCP configs must point ksef-setup at the same deployment wizard /mcp URL, without headers.');
+  }
+  if (!exists(resolve(root, 'skills/connect-worker/SKILL.md'))) {
+    throw new Error('The package needs the connect-worker skill that adds each user\'s own Worker.');
   }
   const { logo, logoDark, composerIcon } = agent.extensions?.['com.openai']?.interface ?? {};
   const icons = [claude.icon, logo, logoDark, composerIcon];

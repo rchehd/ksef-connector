@@ -11,7 +11,7 @@ html:has(main[data-bs-theme="dark"]) { color-scheme: dark; }
 const hash = text => createHash('sha256').update(text).digest('base64');
 mkdirSync(target, { recursive: true });
 
-for (const name of ['worker-settings', 'invoice-preview']) {
+for (const name of ['worker-settings', 'invoice-preview', 'connect-setup']) {
   const source = new URL(`./dist/${name}/${name}.html`, import.meta.url);
   const html = readFileSync(source, 'utf8');
   const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "ksef-setup": {
+      "type": "streamable-http",
+      "url": "https://ksef-deployment-wizard.keledones.workers.dev/mcp"
+    }
+  }
+}
