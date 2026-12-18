@@ -1,0 +1,24 @@
+{
+  "name": "ksef-cloud",
+  "displayName": "KSeF",
+  "version": "0.1.0",
+  "description": "Read KSeF invoices and follow new invoices through your own Cloudflare Worker.",
+  "author": {
+    "name": "Roman Chekhaniuk"
+  },
+  "repository": "https://github.com/rchehd/ksef-connector",
+  "keywords": [
+    "ksef",
+    "invoices",
+    "poland",
+    "cloudflare"
+  ],
+  "userConfig": {
+    "worker_url": {
+      "type": "string",
+      "title": "KSeF Worker MCP address",
+      "description": "The MCP address shown after deployment, such as https://ksef-connector.example.workers.dev/mcp",
+      "required": true
+    }
+  }
+}

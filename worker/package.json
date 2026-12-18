@@ -11,6 +11,7 @@
     "lint:ts": "cd .. && oxlint --deny-warnings shared worker/src worker/test worker/scripts worker/vitest.config.ts widgets/sunpeak/src widgets/sunpeak/tests widgets/sunpeak/playwright.config.ts widgets/sunpeak/embed-worker.mjs",
     "build:plugin": "node scripts/plugin-package.mjs build",
     "lint:plugin": "node scripts/plugin-package.mjs lint",
+    "lint:plugin-source": "node scripts/plugin-package.mjs source",
     "prepackage:worker": "npm run build:widgets",
     "package:worker": "node scripts/worker-release.mjs",
     "predev": "npm run build:widgets",
