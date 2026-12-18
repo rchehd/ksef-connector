@@ -61,25 +61,23 @@ The marketplace pull request needs the `MARKETPLACE_TOKEN` repository secret: a 
 
 ## Connect a Worker
 
-The deployment wizard creates the Worker, D1 and KV in the selected Cloudflare account. Save the MCP address and owner access code shown after deployment. Add the address in Codex or Claude, approve access on the Worker’s sign-in page, then open **KSeF settings** to save a token or certificate. [Codex](https://developers.openai.com/plugins/deploy/connect-chatgpt) · [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+Open the deployment wizard and follow its link to create a Cloudflare API token with the permissions filled in. Limit the token to one account, paste it into the wizard, and delete it in Cloudflare after deployment. The wizard uses the token once and does not store it. It creates the Worker, D1 and KV in that account. Save the MCP address and owner access code shown after deployment. Add the address in Codex or Claude, approve access on the Worker’s sign-in page, then open the **KSeF Connector settings** widget in the chat to save a KSeF token or certificate. [Codex](https://developers.openai.com/plugins/deploy/connect-chatgpt) · [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
 
-In **KSeF settings**, keep **Automatic** to follow the client language or choose English, Polish, Ukrainian or Russian. Save the selection with your owner access code. In automatic mode, scheduled notifications use the last saved client language when the scheduled call supplies none.
+In the **KSeF Connector settings** widget (plugin settings in the chat, not settings in the KSeF system), keep **Automatic** to follow the client language or choose English, Polish, Ukrainian or Russian. Save the selection with your owner access code. In automatic mode, scheduled notifications use the last saved client language when the scheduled call supplies none.
 
 ## Configure the deployment wizard
 
-The wizard is a separate Worker defined in `worker/wrangler.provisioner.jsonc`. The project maintainer needs a verified domain and a [public Cloudflare OAuth client](https://developers.cloudflare.com/fundamentals/oauth/create-an-oauth-client/) using authorization code with S256 PKCE. Register the wizard’s HTTPS `/callback` URL with Cloudflare.
+The wizard is a separate Worker defined in `worker/wrangler.provisioner.jsonc`, served on `workers.dev`. It needs no domain or OAuth client because each user pastes their own API token. CI deploys it after each `v<version>` release, pinned to that release's `ksef-worker.json` and SHA-256. To redeploy it alone with the latest release, run the **KSeF Worker** workflow manually on `main`.
 
-Set the following Worker variables on the wizard:
+CI needs two repository secrets: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, a token from the **Edit Cloudflare Workers** template limited to your account. To deploy by hand instead:
 
-| Variable | Value |
-|---|---|
-| `PROVISIONER_ORIGIN` | Wizard HTTPS origin, without a trailing slash |
-| `CF_OAUTH_CLIENT_ID` | Public OAuth client identifier |
-| `CF_OAUTH_SCOPES` | `account:read workers_scripts:write d1:write workers_kv:write` |
-| `KSEF_RELEASE_URL` | Versioned GitHub release URL for `ksef-worker.json` |
-| `KSEF_RELEASE_SHA256` | SHA-256 from the release checksum file |
+```bash
+cd worker && npx wrangler deploy --config wrangler.provisioner.jsonc \
+  --var KSEF_RELEASE_URL:https://github.com/rchehd/ksef-connector/releases/download/v<version>/ksef-worker.json \
+  --var KSEF_RELEASE_SHA256:<sha256 from ksef-worker.json.sha256>
+```
 
-CI checks the bundle and publishes it on a matching `v<version>` tag. The wizard and public OAuth client are pending deployment. OAuth and resource provisioning tests use mocks.
+CI checks the bundle and publishes it on a matching `v<version>` tag. Resource provisioning tests use mocks.
 
 ## License
 

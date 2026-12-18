@@ -18,4 +18,4 @@ codex mcp login ksef
 ```
 
 The login opens the Worker's sign-in page, where the user approves access with the owner access code. Then call
-`ksef_open_setup` so the user can save a KSeF token or certificate in the **KSeF settings** widget.
+`ksef_open_setup` so the user can save a KSeF token or certificate in the **KSeF Connector settings** widget.

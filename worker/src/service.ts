@@ -18,7 +18,7 @@ let activeClient: { version: string; base: string; client: KsefClient } | undefi
 
 export async function activeConnection(env: Env) {
   const connection = await readConnection(env);
-  if (!connection) throw new AppError('unconfigured', 'Open KSeF settings and connect a credential first.', 409);
+  if (!connection) throw new AppError('unconfigured', 'Open KSeF Connector settings and connect a credential first.', 409);
   return connection;
 }
 

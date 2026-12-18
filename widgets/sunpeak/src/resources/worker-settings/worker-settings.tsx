@@ -7,7 +7,7 @@ import { useLanguage } from '../../copy';
 import type { LanguageSettings } from '../../copy';
 
 export const resource: ResourceConfig = {
-  title: 'KSeF settings',
+  title: 'KSeF Connector settings',
   description: 'Manage your KSeF credentials and invoice notifications.',
 };
 

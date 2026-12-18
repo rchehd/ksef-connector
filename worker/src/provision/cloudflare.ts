@@ -4,7 +4,6 @@ import { hex } from './release';
 import type { WorkerRelease } from './release';
 
 const api = 'https://api.cloudflare.com/client/v4';
-const cookieToken = /^[0-9a-f]{64}$/;
 const account = z.object({ id: z.string().regex(/^[a-f0-9]{32}$/), name: z.string() });
 const subdomain = z.object({ subdomain: z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/) });
 const envelope = z.object({
@@ -15,7 +14,6 @@ const envelope = z.object({
 });
 
 export const newSecret = () => hex(crypto.getRandomValues(new Uint8Array(32)));
-export const isSecret = (value: string) => cookieToken.test(value);
 
 class CloudflareError extends AppError {
   constructor(step: string, status: number, public readonly apiCode?: number) {
@@ -75,7 +73,7 @@ export async function provision(token: string, release: WorkerRelease, fetcher: 
   const result = await call('list authorized accounts', '/accounts?per_page=2');
   const accounts = z.array(account).parse(result.result);
   if (accounts.length !== 1 || (result.result_info?.total_count ?? 1) > 1 || (result.result_info?.total_pages ?? 1) > 1) {
-    throw new AppError('account_selection', 'Restart setup and authorize exactly one Cloudflare account on the consent screen.');
+    throw new AppError('account_selection', 'Limit the API token to one Cloudflare account under Account Resources, then try again.');
   }
   const base = `/accounts/${accounts[0].id}`;
   const name = 'ksef-' + newSecret().slice(0, 24);

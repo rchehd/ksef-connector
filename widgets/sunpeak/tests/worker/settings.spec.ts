@@ -52,7 +52,7 @@ test('submits mock credentials directly to the Worker and preserves a working se
   });
 
   const app = (await inspector.renderTool('ksef_open_setup', {})).app();
-  await expect(app.getByRole('heading', { name: 'KSeF settings' })).toBeVisible();
+  await expect(app.getByRole('heading', { name: 'KSeF Connector settings' })).toBeVisible();
   await expect(app.getByText('Synthetic KSeF test. Use demo credentials.')).toBeVisible();
   await app.getByLabel('Worker owner access code').fill(ownerCode);
   await app.getByLabel('Company NIP').fill(nip);
@@ -116,7 +116,7 @@ test('filters the invoice list, opens its detail and shows the notification jour
 
 test('follows the host locale and applies the saved language in a separate invoice widget', async ({ inspector }) => {
   const settings = (await inspector.renderTool('ksef_open_setup', {}, { locale: 'pl-PL' })).app();
-  await expect(settings.getByRole('heading', { name: 'Ustawienia KSeF' })).toBeVisible();
+  await expect(settings.getByRole('heading', { name: 'Ustawienia KSeF Connector' })).toBeVisible();
   await expect(settings.getByLabel('Język')).toHaveValue('auto');
   await settings.getByLabel('Kod dostępu właściciela Workera').fill(ownerCode);
   await settings.getByLabel('Język').selectOption('ru');
@@ -134,7 +134,7 @@ test('follows the host locale and applies the saved language in a separate invoi
   await reopened.getByLabel('Код доступа владельца Worker').fill(ownerCode);
   await reopened.getByLabel('Язык').selectOption('auto');
   await reopened.getByRole('button', { name: 'Сохранить язык' }).click();
-  await expect(reopened.getByRole('heading', { name: 'Налаштування KSeF' })).toBeVisible();
+  await expect(reopened.getByRole('heading', { name: 'Налаштування KSeF Connector' })).toBeVisible();
   await expect(reopened.getByText('Мову збережено.')).toBeVisible();
 });
 

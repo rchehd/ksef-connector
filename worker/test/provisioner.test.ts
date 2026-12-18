@@ -4,6 +4,7 @@ import { serveProvisioner } from '../src/provision';
 import { hex } from '../src/provision/release';
 
 const origin = 'https://deploy.example';
+const token = 'f'.repeat(40);
 const releaseUrl = 'https://github.com/rchehd/ksef-connector/releases/download/v0.1.0/ksef-worker.json';
 const accountId = 'a'.repeat(32);
 const database = 'b'.repeat(8) + '-bbbb-bbbb-bbbb-' + 'b'.repeat(12);
@@ -25,11 +26,9 @@ function success(result: unknown) {
 async function fixture(scenario: 'success' | 'release' | 'migration' | 'multiple' = 'success') {
   const sha256 = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(packageBody))));
   const env = {
-    PROVISIONER_ORIGIN: origin, CF_OAUTH_CLIENT_ID: 'fixture-client', CF_OAUTH_SCOPES: 'workers:write d1:write kv:write',
     KSEF_RELEASE_URL: releaseUrl, KSEF_RELEASE_SHA256: scenario === 'release' ? '0'.repeat(64) : sha256,
   };
   const apiCalls: string[] = [];
-  let verifier: string | null = null;
   let ownerCode = '';
   let installation = '';
   const fetcher: typeof fetch = async (input, init) => {
@@ -40,17 +39,8 @@ async function fixture(scenario: 'success' | 'release' | 'migration' | 'multiple
       expect(auth).toBeNull();
       return new Response(packageBody);
     }
-    if (url.href === 'https://dash.cloudflare.com/oauth2/token') {
-      expect(auth).toBeNull();
-      const body = new URLSearchParams(String(init?.body));
-      expect(body.get('client_id')).toBe('fixture-client');
-      expect(body.get('redirect_uri')).toBe(origin + '/callback');
-      expect(body.get('code')).toBe('fixture-code');
-      verifier = body.get('code_verifier');
-      return Response.json({ access_token: 'fixture-token' });
-    }
     expect(url.hostname).toBe('api.cloudflare.com');
-    expect(auth).toBe('Bearer fixture-token');
+    expect(auth).toBe('Bearer ' + token);
     expect(init?.redirect).toBe('error');
     const path = url.pathname;
     apiCalls.push(method + ' ' + path);
@@ -104,53 +94,36 @@ async function fixture(scenario: 'success' | 'release' | 'migration' | 'multiple
     throw new Error('Unexpected mocked call: ' + method + ' ' + path);
   };
   const browser = (path: string, init?: RequestInit) => serveProvisioner(new Request(origin + path, init), env, fetcher);
-  const start = () => browser('/authorize', { method: 'POST', headers: { Origin: origin } });
-  async function callback(valid = true) {
-    const login = await start();
-    expect(login.status).toBe(303);
-    const authorization = new URL(login.headers.get('Location')!);
-    const state = valid ? authorization.searchParams.get('state') : '0'.repeat(64);
-    const cookie = login.headers.get('Set-Cookie')!;
-    expect(cookie).toContain('HttpOnly; Secure; SameSite=Lax');
-    return {
-      authorization,
-      response: await browser(`/callback?code=fixture-code&state=${state}`, { headers: { Cookie: cookie.split(';')[0] } }),
-    };
-  }
-  return { callback, browser, apiCalls, verifier: () => verifier, ownerCode: () => ownerCode, installation: () => installation };
+  const submit = (value = token, from = origin) => browser('/deploy', {
+    method: 'POST', headers: { Origin: from }, body: new URLSearchParams({ token: value }),
+  });
+  return { submit, browser, apiCalls, ownerCode: () => ownerCode, installation: () => installation };
 }
 
 describe('mock BYO Cloudflare installation', () => {
-  it('uses PKCE and deploys an authorized package into the selected account', async () => {
+  it('deploys the package with the pasted API token', async () => {
     const mock = await fixture();
-    expect(await (await mock.browser('/')).text()).toContain('Continue to Cloudflare');
-    const { authorization, response } = await mock.callback();
-    expect(authorization.origin + authorization.pathname).toBe('https://dash.cloudflare.com/oauth2/auth');
-    expect(authorization.searchParams.get('code_challenge_method')).toBe('S256');
-    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(mock.verifier()!)));
-    expect(authorization.searchParams.get('code_challenge')).toBe(
-      btoa(String.fromCharCode(...digest)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, ''),
-    );
+    const start = await (await mock.browser('/')).text();
+    expect(start).toContain('https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=');
+    const response = await mock.submit();
     expect(response.status).toBe(200);
-    expect(response.headers.get('Set-Cookie')).toContain('Max-Age=0');
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     const page = await response.text();
     expect(page).toContain(mock.ownerCode());
     expect(page).toContain(`https://${mock.installation()}.fixture.workers.dev/mcp`);
-    expect(page).not.toContain('fixture-token');
+    expect(page).not.toContain(token);
   });
 
-  it('rejects invalid OAuth state before contacting Cloudflare', async () => {
+  it('rejects a malformed token or a cross-site post before contacting Cloudflare', async () => {
     const mock = await fixture();
-    const { response } = await mock.callback(false);
-    expect(response.status).toBe(400);
-    expect(mock.verifier()).toBeNull();
+    expect((await mock.submit('not a token')).status).toBe(400);
+    expect((await mock.submit(token, 'https://evil.example')).status).toBe(404);
     expect(mock.apiCalls).toEqual([]);
   });
 
   it('rejects a release checksum mismatch before provisioning resources', async () => {
     const mock = await fixture('release');
-    const { response } = await mock.callback();
+    const response = await mock.submit();
     expect(response.status).toBe(502);
     expect(await response.text()).toContain('could not be verified');
     expect(mock.apiCalls).toEqual([]);
@@ -158,14 +131,14 @@ describe('mock BYO Cloudflare installation', () => {
 
   it('rejects multiple accounts before provisioning resources', async () => {
     const mock = await fixture('multiple');
-    const { response } = await mock.callback();
+    const response = await mock.submit();
     expect(response.status).toBe(400);
     expect(mock.apiCalls).toEqual(['GET /client/v4/accounts']);
   });
 
   it('removes its unused D1 database when migration fails before Worker upload', async () => {
     const mock = await fixture('migration');
-    const { response } = await mock.callback();
+    const response = await mock.submit();
     expect(response.status).toBe(502);
     expect(await response.text()).toContain('did not confirm the D1 migration');
     expect(mock.apiCalls.at(-1)).toBe('DELETE ' + accountPath + '/d1/database/' + database);
