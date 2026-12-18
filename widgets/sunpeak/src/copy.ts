@@ -40,6 +40,11 @@ const en = {
   openSettingsStep: 'Then ask “Open KSeF Connector settings” and add your KSeF token or certificate.',
   openFailed: 'The chat could not open the link.',
   setupError: 'Deployment could not finish. Check your Cloudflare dashboard before retrying.',
+  showHow: 'Show how', guideFilled: 'The name and permissions are already filled in.',
+  guideAccount: 'Under Include, choose your account instead of All accounts.',
+  guideExpiry: 'Optional: choose 7 days so the token expires by itself.', guideContinue: 'Select Continue to summary.',
+  guidePermissions: 'Check that these four permissions are listed.',
+  guideCreate: 'Select Create Token, then copy the token Cloudflare shows. It is shown only once.',
 };
 
 const pl: typeof en = {
@@ -80,6 +85,11 @@ const pl: typeof en = {
   openSettingsStep: 'Następnie napisz „Otwórz ustawienia KSeF Connector” i dodaj token KSeF lub certyfikat.',
   openFailed: 'Czat nie mógł otworzyć linku.',
   setupError: 'Wdrożenie nie zostało ukończone. Sprawdź panel Cloudflare przed ponowną próbą.',
+  showHow: 'Pokaż jak', guideFilled: 'Nazwa i uprawnienia są już wypełnione.',
+  guideAccount: 'W polu Include wybierz swoje konto zamiast All accounts.',
+  guideExpiry: 'Opcjonalnie: wybierz 7 days, aby token sam wygasł.', guideContinue: 'Kliknij Continue to summary.',
+  guidePermissions: 'Sprawdź, czy na liście są te cztery uprawnienia.',
+  guideCreate: 'Kliknij Create Token i skopiuj token pokazany przez Cloudflare. Jest pokazywany tylko raz.',
 };
 
 const uk: typeof en = {
@@ -121,6 +131,11 @@ const uk: typeof en = {
   openSettingsStep: 'Потім напишіть «Відкрий налаштування KSeF Connector» і додайте токен KSeF або сертифікат.',
   openFailed: 'Чат не зміг відкрити посилання.',
   setupError: 'Розгортання не завершилося. Перевірте панель Cloudflare перед повторною спробою.',
+  showHow: 'Показати як', guideFilled: 'Назву й дозволи вже заповнено.',
+  guideAccount: 'У полі Include виберіть свій акаунт замість All accounts.',
+  guideExpiry: 'За бажанням: виберіть 7 days, щоб токен сам перестав діяти.', guideContinue: 'Натисніть Continue to summary.',
+  guidePermissions: 'Перевірте, що в списку саме ці чотири дозволи.',
+  guideCreate: 'Натисніть Create Token і скопіюйте токен, який покаже Cloudflare. Його показують лише один раз.',
 };
 
 const ru: typeof en = {
@@ -162,6 +177,11 @@ const ru: typeof en = {
   openSettingsStep: 'Затем напишите «Открой настройки KSeF Connector» и добавьте токен KSeF или сертификат.',
   openFailed: 'Чат не смог открыть ссылку.',
   setupError: 'Развёртывание не завершилось. Проверьте панель Cloudflare перед повторной попыткой.',
+  showHow: 'Показать как', guideFilled: 'Название и разрешения уже заполнены.',
+  guideAccount: 'В поле Include выберите свой аккаунт вместо All accounts.',
+  guideExpiry: 'По желанию: выберите 7 days, чтобы токен сам перестал действовать.', guideContinue: 'Нажмите Continue to summary.',
+  guidePermissions: 'Проверьте, что в списке именно эти четыре разрешения.',
+  guideCreate: 'Нажмите Create Token и скопируйте токен, который покажет Cloudflare. Его показывают только один раз.',
 };
 
 export const copies = { en, pl, uk, ru };

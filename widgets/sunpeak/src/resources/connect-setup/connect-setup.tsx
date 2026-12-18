@@ -3,6 +3,7 @@ import { useOpenLink, useTheme, useToolData, type ResourceConfig } from 'sunpeak
 import { translatedError } from '../../../../../shared/errors';
 import { useLanguage } from '../../copy';
 import type { Copy } from '../../copy';
+import { guide } from './guide';
 
 export const resource: ResourceConfig = {
   title: 'KSeF Connector setup',
@@ -18,6 +19,28 @@ interface Links {
 interface Deployment {
   endpoint: string;
   ownerKey: string;
+}
+
+const notes = [['guideFilled', 'guideAccount'], ['guideExpiry', 'guideContinue'], ['guidePermissions', 'guideCreate']] as const;
+
+function Guide({ t }: { t: Copy }) {
+  return <details className="mt-2">
+    <summary className="link-primary">{t.showHow}</summary>
+    {guide.map((shot, index) => <figure className="mt-2 mb-3" key={index}>
+      <div className="position-relative border rounded overflow-hidden">
+        <img className="d-block w-100 h-auto" src={shot.src} width={shot.width} height={shot.height} alt={t[notes[index][1]]} />
+        {shot.marks.map((mark, key) => <span key={key} className="position-absolute border border-2 border-danger rounded"
+          style={{ left: `${mark.x}%`, top: `${mark.y}%`, width: `${mark.w}%`, height: `${mark.h}%` }}>
+          <span className="position-absolute top-50 end-100 translate-middle-y me-1 badge rounded-pill bg-danger">{mark.n}</span>
+        </span>)}
+      </div>
+      <figcaption className="small mt-2">
+        {notes[index].map((note, key) => <div className="d-flex align-items-start gap-2 mb-1" key={note}>
+          <span className="badge rounded-pill bg-danger mt-1">{index * 2 + key + 1}</span><span>{t[note]}</span>
+        </div>)}
+      </figcaption>
+    </figure>)}
+  </details>;
 }
 
 type Feedback = { kind: 'copied' } | { kind: 'error'; code?: string; text?: string };
@@ -94,7 +117,7 @@ export function ConnectSetupResource() {
       <p className="text-body-secondary">{t.setupIntro}</p>
       <ol className="ps-3">
         <li className="mb-2">{t.noAccount} {link(output?.signupURL, t.createAccount)}</li>
-        <li className="mb-2">{link(output?.tokenURL, t.createToken)}<div className="form-text">{t.tokenHint}</div></li>
+        <li className="mb-2">{link(output?.tokenURL, t.createToken)}<div className="form-text">{t.tokenHint}</div><Guide t={t} /></li>
         <li className="mb-2">{t.pasteToken}</li>
       </ol>
       <form autoComplete="off" onSubmit={event => { event.preventDefault(); void deploy(); }}>
