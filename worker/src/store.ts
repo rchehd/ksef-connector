@@ -119,8 +119,21 @@ export async function setNotifications(env: Env, context: Connection, enabled: b
     SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM connection WHERE version = ?)
     ON CONFLICT(scope) DO UPDATE SET enabled = excluded.enabled, enabled_at = excluded.enabled_at,
       checkpoint = excluded.checkpoint, checked_at = NULL, sync_id = NULL, last_error = NULL
-    WHERE enabled != excluded.enabled`)
-    .bind(scope, Number(enabled), enabled ? now : null, enabled ? now : null, context.version).run();
+    WHERE enabled != excluded.enabled OR (excluded.enabled = 0 AND enabled_at IS NULL)`)
+    .bind(scope, Number(enabled), now, enabled ? now : null, context.version).run();
+  if (!result.meta.changes && (await readConnection(env))?.version !== context.version) {
+    throw new AppError('settings_changed', 'The connection changed. Refresh settings and retry.', 409);
+  }
+}
+
+export async function startNotifications(env: Env, context: Connection) {
+  const now = new Date().toISOString();
+  const result = await env.DB.prepare(`INSERT INTO notification_contexts(scope, enabled, enabled_at, checkpoint)
+    SELECT ?, 1, ?, ? WHERE EXISTS (SELECT 1 FROM connection WHERE version = ?)
+    ON CONFLICT(scope) DO UPDATE SET enabled = 1, enabled_at = excluded.enabled_at,
+      checkpoint = excluded.checkpoint, checked_at = NULL, sync_id = NULL, last_error = NULL
+    WHERE enabled = 0 AND enabled_at IS NULL`)
+    .bind(scopeOf(context), now, now, context.version).run();
   if (!result.meta.changes && (await readConnection(env))?.version !== context.version) {
     throw new AppError('settings_changed', 'The connection changed. Refresh settings and retry.', 409);
   }

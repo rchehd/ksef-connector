@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useCallServerTool, useOpenLink, useTheme, useToolData, type ResourceConfig } from 'sunpeak';
+import { useCallServerTool, useOpenLink, useTheme, useToolData, useUpdateModelContext, type ResourceConfig } from 'sunpeak';
 import { translatedError } from '../../../../../shared/errors';
 import type { Language } from '../../../../../shared/language';
 import { useLanguage } from '../../copy';
@@ -65,6 +65,38 @@ function validKsefLink(url: string) {
   } catch { return false; }
 }
 
+function lineText(invoice: Invoice) {
+  return invoice.invoiceNumber || invoice.ksefNumber;
+}
+
+function listContext(list: InvoiceList) {
+  const lines = list.invoices.slice(0, 20).map(invoice => [
+    lineText(invoice), invoice.seller ?? '', invoice.issueDate ?? '', amount(invoice),
+  ].join(' | '));
+
+  return [
+    `KSeF invoices widget now shows ${list.direction ?? 'incoming'} invoices from ${list.fromDate ?? ''} to ${list.toDate ?? ''}, ` +
+      `page ${(list.page ?? 0) + 1}, ${list.invoices.length} invoices:`,
+    ...lines,
+  ].join('\n');
+}
+
+function historyContext(history: History) {
+  return `KSeF notification history page ${(history.page ?? 0) + 1}, ${history.notifications.length} entries.`;
+}
+
+function detailContext(invoice: Invoice) {
+  return `KSeF invoice widget now shows invoice ${lineText(invoice)} from ${invoice.seller ?? ''}, ` +
+    `issued ${invoice.issueDate ?? ''}, gross ${amount(invoice)}.`;
+}
+
+function previewContext(result: Preview) {
+  if ('notifications' in result) return historyContext(result);
+  if ('invoices' in result) return listContext(result);
+
+  return '';
+}
+
 function InvoiceLink({ url, label, openInBrowser, ksef }: { url?: string; label: string; openInBrowser: string; ksef?: boolean }) {
   const open = useOpenLink();
   const [failed, setFailed] = useState(false);
@@ -79,6 +111,34 @@ function InvoiceLink({ url, label, openInBrowser, ksef }: { url?: string; label:
   </>;
 }
 
+type Line = NonNullable<Invoice['lines']>[number];
+
+function LineItems({ lines, t }: { lines: Line[]; t: Copy }) {
+  const quantity = (line: Line) => [line.quantity, line.unit].filter(Boolean).join(' ');
+
+  return <>
+    <h2 className="h6 mb-2">{t.lineItems}</h2>
+    <ul className="list-unstyled d-sm-none mb-3">
+      {lines.map((line, index) => <li className="border-top py-2" key={index}>
+        <div className="fw-semibold text-break">{line.description}</div>
+        <div className="small text-body-secondary text-break">
+          {[
+            `${t.quantity}: ${quantity(line)}`, `${t.net}: ${line.net ?? ''}`,
+            `${t.gross}: ${line.gross ?? ''}`, `${t.vat}: ${line.taxRate ?? ''}`,
+          ].join(' · ')}
+        </div>
+      </li>)}
+    </ul>
+    <div className="table-responsive d-none d-sm-block">
+      <table className="table table-sm">
+        <thead><tr>{[t.description, t.quantity, t.net, t.gross, t.vat].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+        <tbody>{lines.map((line, index) => <tr key={index}><td>{line.description}</td>
+          <td>{quantity(line)}</td><td>{line.net}</td><td>{line.gross}</td><td>{line.taxRate}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </>;
+}
+
 function InvoiceDetails({ invoice, t, language }: { invoice: Invoice; t: Copy; language: Language }) {
   const details = [
     { label: t.supplier, value: invoice.seller },
@@ -88,13 +148,13 @@ function InvoiceDetails({ invoice, t, language }: { invoice: Invoice; t: Copy; l
   ].filter(detail => detail.value);
 
   return <article>
-    <header className="d-flex flex-wrap justify-content-between gap-3 mb-3">
+    <header className="d-flex flex-column flex-sm-row justify-content-sm-between gap-3 mb-3">
       <div>
         <p className="text-body-secondary mb-1">{t.invoice}</p>
-        <h1 className="h4 text-break mb-1">{invoice.invoiceNumber || invoice.ksefNumber}</h1>
+        <h1 className="k-title text-break mb-1">{invoice.invoiceNumber || invoice.ksefNumber}</h1>
         <p className="small text-body-secondary text-break mb-0">{invoice.ksefNumber}</p>
       </div>
-      <div><p className="small text-body-secondary mb-1">{t.grossTotal}</p><p className="h5 mb-0">{amount(invoice)}</p></div>
+      <div className="text-sm-end"><p className="small text-body-secondary mb-1">{t.grossTotal}</p><p className="h5 mb-0">{amount(invoice)}</p></div>
     </header>
     <dl className="row row-cols-1 row-cols-sm-2 border-top pt-3 mb-2">
       {details.map(({ label, value }) => <div className="col" key={label}>
@@ -102,15 +162,8 @@ function InvoiceDetails({ invoice, t, language }: { invoice: Invoice; t: Copy; l
       </div>)}
     </dl>
     {invoice.message && <p className="text-body-secondary">{translatedError(language, invoice.messageCode, invoice.message)}</p>}
-    {!!invoice.lines?.length && <div className="table-responsive">
-      <table className="table table-sm">
-        <caption className="caption-top">{t.lineItems}</caption>
-        <thead><tr>{[t.description, t.quantity, t.net, t.gross, t.vat].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-        <tbody>{invoice.lines.map((line, index) => <tr key={index}><td>{line.description}</td>
-          <td>{[line.quantity, line.unit].filter(Boolean).join(' ')}</td><td>{line.net}</td><td>{line.gross}</td><td>{line.taxRate}</td></tr>)}</tbody>
-      </table>
-    </div>}
-    <div className="d-flex flex-wrap gap-2">
+    {!!invoice.lines?.length && <LineItems lines={invoice.lines} t={t} />}
+    <div className="d-grid gap-2 d-sm-flex">
       {invoice.ksefUrl && validKsefLink(invoice.ksefUrl) ?
         <InvoiceLink url={invoice.ksefUrl} label={t.openInKsef} openInBrowser={t.openInBrowser} ksef /> :
         <InvoiceLink url={invoice.openUrl} label={t.openInBrowser} openInBrowser={t.openInBrowser} />}
@@ -127,9 +180,9 @@ function InvoiceRows({ invoices, empty, onOpen }: {
   </p>;
 
   return <ul className="list-group list-group-flush">
-    {invoices.map(invoice => <li className="list-group-item px-0 d-flex flex-wrap justify-content-between gap-2"
+    {invoices.map(invoice => <li className="list-group-item px-0 d-flex justify-content-between align-items-start gap-3"
       key={invoice.ksefNumber}>
-      <div className="text-break">
+      <div className="flex-grow-1 text-break" style={{ minWidth: 0 }}>
         <div className="fw-semibold">
           {onOpen ? <button className="btn btn-link p-0 text-start" type="button" onClick={() => onOpen(invoice.ksefNumber)}>
             {invoice.invoiceNumber || invoice.ksefNumber}
@@ -137,7 +190,7 @@ function InvoiceRows({ invoices, empty, onOpen }: {
         </div>
         <div className="small text-body-secondary">{[invoice.seller, 'notifiedAt' in invoice ? invoice.notifiedAt : invoice.issueDate].filter(Boolean).join(' · ')}</div>
       </div>
-      <span className="text-nowrap">{amount(invoice)}</span>
+      <span className="text-nowrap text-end">{amount(invoice)}</span>
     </li>)}
   </ul>;
 }
@@ -147,8 +200,8 @@ function Pages({ page = 0, nextPage, pending, select, t }: {
 }) {
   if (page === 0 && nextPage == null) return null;
   return <nav className="d-flex gap-2 mt-3" aria-label={t.pages}>
-    <button type="button" className="btn btn-outline-secondary" disabled={pending || page === 0} onClick={() => select(page - 1)}>{t.previous}</button>
-    <button type="button" className="btn btn-outline-secondary" disabled={pending || nextPage == null}
+    <button type="button" className="btn btn-outline-secondary flex-fill flex-sm-grow-0" disabled={pending || page === 0} onClick={() => select(page - 1)}>{t.previous}</button>
+    <button type="button" className="btn btn-outline-secondary flex-fill flex-sm-grow-0" disabled={pending || nextPage == null}
       onClick={() => { if (nextPage != null) select(nextPage); }}>{t.next}</button>
   </nav>;
 }
@@ -157,12 +210,18 @@ export function InvoicePreviewResource() {
   const theme = useTheme();
   const { output, isError } = useToolData<unknown, Preview>();
   const call = useCallServerTool();
+  const updateModelContext = useUpdateModelContext();
   const [results, setResults] = useState<{ initial: Preview | null; result: Preview }>();
   const [detail, setDetail] = useState<{ parent: Preview | null; invoice: Invoice }>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const current = results && results.initial === output ? results.result : output;
   const { language, copy: t } = useLanguage(current);
+
+  function announce(text: string) {
+    if (!text) return;
+    void updateModelContext({ content: [{ type: 'text', text }] }).catch(() => undefined);
+  }
 
   async function load(name: string, args: Record<string, unknown>, showDetail = false) {
     if (pending) return;
@@ -174,10 +233,15 @@ export function InvoicePreviewResource() {
         const code = result?.structuredContent?.error;
         throw new Error(translatedError(language, typeof code === 'string' ? code : undefined, t.invoiceError));
       }
-      if (showDetail) setDetail({ parent: current, invoice: result.structuredContent as Invoice });
-      else {
-        setResults({ initial: output, result: result.structuredContent as Preview });
+      if (showDetail) {
+        const invoice = result.structuredContent as Invoice;
+        setDetail({ parent: current, invoice });
+        announce(detailContext(invoice));
+      } else {
+        const next = result.structuredContent as Preview;
+        setResults({ initial: output, result: next });
         setDetail(undefined);
+        announce(previewContext(next));
       }
     } catch (reason) { setError(reason instanceof Error ? reason.message : t.invoiceError); }
     finally { setPending(false); }
@@ -188,49 +252,55 @@ export function InvoicePreviewResource() {
 
   return <main lang={language} className="p-3 p-sm-4 bg-body text-body" data-bs-theme={theme}>
     {error && <p className="alert alert-warning" role="status">{error}</p>}
-    {pending && <p className="text-body-secondary" role="status">{t.loading}</p>}
-    {isError ? <p className="alert alert-warning mb-0" role="status">{t.invoiceError}</p> :
-      !current || Array.isArray(current) ? <p className="text-body-secondary mb-0" role="status">{t.loading}</p> :
-      selected ? <>
-        <button type="button" className="btn btn-link ps-0 mb-2" onClick={() => setDetail(undefined)}>{t.back}</button>
-        <InvoiceDetails invoice={selected} language={language} t={t} />
-      </> :
-      'notifications' in current ? <section>
-        <h1 className="h4 mb-3">{t.history}</h1>
-        <InvoiceRows invoices={current.notifications} empty={t.noNotifications} onOpen={open} />
-        {workerOrigin && <Pages {...current} t={t} pending={pending} select={page => void load('ksef_open_history', { page })} />}
-      </section> :
-      'invoices' in current ? <section>
-        <h1 className="h4 mb-3">{t.invoices}</h1>
-        {workerOrigin && <form className="row g-2 align-items-end mb-3" key={`${current.direction}/${current.fromDate}/${current.toDate}`}
-          onSubmit={event => {
-            event.preventDefault();
-            const fields = new FormData(event.currentTarget);
-            void load('ksef_list_invoices', Object.fromEntries(fields.entries()));
-          }}>
-          <div className="col-sm"><label className="form-label" htmlFor="invoice-direction">{t.direction}</label>
-            <select className="form-select" id="invoice-direction" name="direction" defaultValue={current.direction ?? 'incoming'}>
-              <option value="incoming">{t.incoming}</option><option value="outgoing">{t.outgoing}</option>
-            </select></div>
-          <div className="col-sm"><label className="form-label" htmlFor="invoice-from">{t.from}</label>
-            <input id="invoice-from" className="form-control" type="date" name="from_date" required defaultValue={current.fromDate} /></div>
-          <div className="col-sm"><label className="form-label" htmlFor="invoice-to">{t.to}</label>
-            <input id="invoice-to" className="form-control" type="date" name="to_date" required defaultValue={current.toDate} /></div>
-          <div className="col-sm-auto"><button type="submit" className="btn btn-primary" disabled={pending}
-            onClick={event => {
-              const parent = event.currentTarget.form;
-              if (!parent?.reportValidity()) return;
-              event.preventDefault();
-              void load('ksef_list_invoices', Object.fromEntries(new FormData(parent).entries()));
-            }}>{t.filter}</button></div>
-        </form>}
-        <InvoiceRows invoices={current.invoices} empty={t.noInvoices} onOpen={open} />
-        {workerOrigin && <Pages {...current} t={t} pending={pending} select={page => void load('ksef_list_invoices', {
-          direction: current.direction, from_date: current.fromDate, to_date: current.toDate, page,
-        })} />}
-        {(current.isTruncated || (!workerOrigin && current.nextPage != null)) && <p className="small text-body-secondary mt-2 mb-0">
-          {t.moreInvoices}
-        </p>}
-      </section> : <InvoiceDetails invoice={current} language={language} t={t} />}
+    <div className="position-relative" aria-busy={pending}>
+      {pending && <div className="position-absolute top-50 start-50 translate-middle" style={{ zIndex: 1 }}>
+        <div className="spinner-border text-primary" role="status"><span className="visually-hidden">{t.loading}</span></div>
+      </div>}
+      <div className={pending ? 'k-busy' : 'k-idle'}>
+        {isError ? <p className="alert alert-warning mb-0" role="status">{t.invoiceError}</p> :
+          !current || Array.isArray(current) ? <p className="text-body-secondary mb-0" role="status">{t.loading}</p> :
+          selected ? <>
+            <button type="button" className="btn btn-link ps-0 mb-2" onClick={() => setDetail(undefined)}>{t.back}</button>
+            <InvoiceDetails invoice={selected} language={language} t={t} />
+          </> :
+          'notifications' in current ? <section>
+            <h1 className="k-title mb-3">{t.history}</h1>
+            <InvoiceRows invoices={current.notifications} empty={t.noNotifications} onOpen={open} />
+            {workerOrigin && <Pages {...current} t={t} pending={pending} select={page => void load('ksef_open_history', { page })} />}
+          </section> :
+          'invoices' in current ? <section>
+            <h1 className="k-title mb-3">{t.invoices}</h1>
+            {workerOrigin && <form className="row g-2 align-items-end mb-3" key={`${current.direction}/${current.fromDate}/${current.toDate}`}
+              onSubmit={event => {
+                event.preventDefault();
+                const fields = new FormData(event.currentTarget);
+                void load('ksef_list_invoices', Object.fromEntries(fields.entries()));
+              }}>
+              <div className="col-12 col-md"><label className="form-label" htmlFor="invoice-direction">{t.direction}</label>
+                <select className="form-select" id="invoice-direction" name="direction" defaultValue={current.direction ?? 'incoming'}>
+                  <option value="incoming">{t.incoming}</option><option value="outgoing">{t.outgoing}</option>
+                </select></div>
+              <div className="col-6 col-md"><label className="form-label" htmlFor="invoice-from">{t.from}</label>
+                <input id="invoice-from" className="form-control" type="date" name="from_date" required defaultValue={current.fromDate} /></div>
+              <div className="col-6 col-md"><label className="form-label" htmlFor="invoice-to">{t.to}</label>
+                <input id="invoice-to" className="form-control" type="date" name="to_date" required defaultValue={current.toDate} /></div>
+              <div className="col-12 col-md-auto d-grid"><button type="submit" className="btn btn-primary" disabled={pending}
+                onClick={event => {
+                  const parent = event.currentTarget.form;
+                  if (!parent?.reportValidity()) return;
+                  event.preventDefault();
+                  void load('ksef_list_invoices', Object.fromEntries(new FormData(parent).entries()));
+                }}>{t.filter}</button></div>
+            </form>}
+            <InvoiceRows invoices={current.invoices} empty={t.noInvoices} onOpen={open} />
+            {workerOrigin && <Pages {...current} t={t} pending={pending} select={page => void load('ksef_list_invoices', {
+              direction: current.direction, from_date: current.fromDate, to_date: current.toDate, page,
+            })} />}
+            {(current.isTruncated || (!workerOrigin && current.nextPage != null)) && <p className="small text-body-secondary mt-2 mb-0">
+              {t.moreInvoices}
+            </p>}
+          </section> : <InvoiceDetails invoice={current} language={language} t={t} />}
+      </div>
+    </div>
   </main>;
 }
