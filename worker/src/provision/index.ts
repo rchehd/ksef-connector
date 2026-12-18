@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AppError, escapeHTML } from '../types';
 import { provision } from './cloudflare';
+import { logo } from './logo';
 import { loadRelease, releaseURL } from './release';
 
 const tokensPage = 'https://dash.cloudflare.com/profile/api-tokens';
@@ -21,16 +22,42 @@ const tokenTemplate = tokensPage + '?' + new URLSearchParams({
   ]),
   accountId: '*',
   zoneId: 'all',
-  name: 'KSeF deployment',
-}).toString();
+  name: 'KSeF Connector deployment',
+}).toString().replaceAll('+', '%20');
+
+const styles = `
+  :root{--paper:#f4f7f8;--sheet:#fff;--ink:#1f5673;--ink-2:#48697b;--rule:#d3e0e6;--seal:#d99a43;--alert:#9c3b2b;color-scheme:light dark}
+  @media (prefers-color-scheme:dark){:root{--paper:#0e1a21;--sheet:#13232c;--ink:#9ccbdd;--ink-2:#8fa9b6;--rule:#24404d;--alert:#e08a74}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{max-width:36rem;margin:0 auto;padding:clamp(1.5rem,6vh,4rem) 1.25rem 3rem}
+  header{display:flex;align-items:center;gap:.75rem;margin-bottom:2rem;font:600 1.15rem/1 Charter,"Bitstream Charter","Iowan Old Style",Georgia,serif}
+  header svg{flex:none}
+  h1{margin:0 0 .75rem;font:600 clamp(1.7rem,5vw,2.2rem)/1.15 Charter,"Bitstream Charter","Iowan Old Style",Georgia,serif;letter-spacing:-.01em}
+  p{margin:0 0 1rem;color:var(--ink-2);max-width:34em}
+  a{color:var(--ink);text-decoration-color:var(--seal);text-decoration-thickness:2px;text-underline-offset:3px}
+  a:hover{text-decoration-thickness:3px}
+  ol{list-style:none;counter-reset:step;margin:1.75rem 0;padding:0;border-top:1px solid var(--rule)}
+  ol li{counter-increment:step;display:grid;grid-template-columns:2.25rem 1fr;padding:.85rem 0;border-bottom:1px solid var(--rule)}
+  ol li::before{content:counter(step);color:var(--seal);font:600 1.35rem/1.2 Charter,"Iowan Old Style",Georgia,serif}
+  .sheet{background:var(--sheet);border-top:3px solid var(--ink);padding:1.25rem 1.25rem 1.5rem;margin:1.5rem 0}
+  label{display:block;font-weight:600;margin-bottom:1rem}
+  label span{display:block;font-weight:400;font-size:.9rem;color:var(--ink-2)}
+  input,textarea{display:block;width:100%;margin-top:.4rem;padding:.65rem .75rem;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-bottom:2px solid var(--ink);border-radius:2px}
+  textarea{resize:none;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.9rem;word-break:break-all}
+  button{font:600 1rem/1 system-ui,sans-serif;color:var(--sheet);background:var(--ink);border:0;border-radius:2px;padding:.85rem 1.6rem;cursor:pointer}
+  button:hover{filter:brightness(1.1)}
+  .sheet button{margin-top:1.25rem}
+  :focus-visible{outline:3px solid var(--seal);outline-offset:2px}
+  .alert{border-top-color:var(--alert)}
+  .alert p{color:var(--ink)}
+  .sheet p:last-child{margin-bottom:0}
+`;
 
 function page(title: string, body: string, status = 200) {
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>${title}</title><style>
-    body{font:1rem/1.5 system-ui,sans-serif;max-width:38rem;margin:10vh auto;padding:0 1rem;color:#172135}
-    button,input{font:inherit}button{padding:.5rem 1rem}input{box-sizing:border-box;width:100%;padding:.4rem}
-    h1{line-height:1.15}label{display:block;margin:1rem 0}main{overflow-wrap:anywhere}li{margin:.5rem 0}
-    </style><main><h1>${title}</h1>${body}</main></html>`, { status, headers: {
+    <title>${title} · KSeF Connector</title><style>${styles}</style>
+    <main><header>${logo}KSeF Connector</header><h1>${title}</h1>${body}</main></html>`, { status, headers: {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store',
     'Referrer-Policy': 'no-referrer',
@@ -39,42 +66,55 @@ function page(title: string, body: string, status = 200) {
   } });
 }
 
-const start = () => page('Deploy KSeF to Cloudflare', `<p>Setup creates a Worker, a D1 database and a KV namespace in your Cloudflare account. It registers a workers.dev subdomain if needed.</p>
+const external = 'target="_blank" rel="noopener noreferrer"';
+
+const start = () => page('Connect KSeF to your own Cloudflare', `<p>Setup puts the connector in your Cloudflare account, so your invoices go only between the chat, your account and KSeF. It takes about three minutes and is free.</p>
   <ol>
-    <li><a href="${escapeHTML(tokenTemplate)}" target="_blank" rel="noopener noreferrer">Create a Cloudflare API token</a>. The permissions are filled in. Under Account Resources, include only the account for KSeF.</li>
-    <li>Paste the token below. Setup uses it once and does not store it.</li>
-    <li>Delete the token in Cloudflare after deployment.</li>
+    <li><span>No Cloudflare account yet? <a href="https://dash.cloudflare.com/sign-up" ${external}>Create a free one</a>.</span></li>
+    <li><span><a href="${escapeHTML(tokenTemplate)}" ${external}>Create an access token</a>. The permissions are already filled in. Under Account Resources choose your account, select Create Token and copy it.</span></li>
+    <li><span>Paste the token below and select Deploy. It is used once and not stored.</span></li>
   </ol>
-  <form method="post" action="/deploy"><label>Cloudflare API token <input type="password" name="token" required autocomplete="off" spellcheck="false"></label>
-  <button type="submit">Deploy</button></form>`);
+  <form class="sheet" method="post" action="/deploy">
+    <label for="token">Cloudflare access token</label>
+    <input id="token" type="password" name="token" required autocomplete="off" spellcheck="false">
+    <button type="submit">Deploy</button>
+  </form>`);
 
 async function deploy(request: Request, config: Config, fetcher: typeof fetch) {
   const token = (await request.formData().catch(() => undefined))?.get('token');
   if (typeof token !== 'string' || !apiToken.test(token.trim())) {
-    throw new AppError('token', 'Paste the Cloudflare API token you created for this deployment.');
+    throw new AppError('token', 'This is not a Cloudflare access token. Create one with the link in step 2 and paste it again.');
   }
   const release = await loadRelease(config.KSEF_RELEASE_URL, config.KSEF_RELEASE_SHA256, fetcher);
   const result = await provision(token.trim(), release, fetcher);
-  return page('KSeF Worker deployed', `<p>Save the owner code now. Then add the MCP address in Codex or Claude.</p>
-    <label>MCP address <input readonly value="${escapeHTML(result.endpoint)}"></label>
-    <label>Worker owner access code <input readonly value="${escapeHTML(result.ownerKey)}" autocomplete="off"></label>
-    <p>Use the owner code on your Worker’s authorization page. Set up your KSeF token or certificate in the KSeF Connector settings widget.</p>
-    <p>The deployment token is no longer needed. <a href="${tokensPage}" target="_blank" rel="noopener noreferrer">Delete it in Cloudflare</a>.</p>`);
+  return page('KSeF Connector is ready', `<p>Save both values now. The owner code is shown only once and cannot be recovered.</p>
+    <div class="sheet">
+      <label for="address">Connector address<span>Add it to Claude or ChatGPT.</span></label>
+      <textarea id="address" readonly rows="2">${escapeHTML(result.endpoint)}</textarea>
+      <label for="owner" style="margin-top:1.25rem">Owner code<span>Use it to sign in to your connector.</span></label>
+      <textarea id="owner" readonly rows="2" autocomplete="off">${escapeHTML(result.ownerKey)}</textarea>
+    </div>
+    <ol>
+      <li><span><a href="${tokensPage}" ${external}>Delete the access token</a> in Cloudflare. It is no longer needed.</span></li>
+      <li><span>In Claude or ChatGPT, add a custom connector with the connector address.</span></li>
+      <li><span>Sign in on your connector’s page with the owner code.</span></li>
+      <li><span>In the chat, open KSeF Connector settings and add your KSeF token or certificate.</span></li>
+    </ol>`);
 }
 
 export async function serveProvisioner(request: Request, env: unknown, fetcher: typeof fetch = fetch) {
   const config = configSchema.safeParse(env);
-  if (!config.success) return page('Deployment unavailable', '<p>The Cloudflare deployment wizard is not configured.</p>', 503);
+  if (!config.success) return page('Deployment unavailable', '<p>The KSeF Connector deployment wizard is not configured.</p>', 503);
   const url = new URL(request.url);
   try {
     if (url.pathname === '/' && request.method === 'GET') return start();
     if (url.pathname === '/deploy' && request.method === 'POST' && request.headers.get('Origin') === url.origin) {
       return await deploy(request, config.data, fetcher);
     }
-    return page('Page unavailable', '<p><a href="/">Start deployment</a></p>', 404);
+    return page('Page not found', '<p><a href="/">Go to the setup page</a></p>', 404);
   } catch (reason) {
     const error = reason instanceof AppError ? reason : new AppError('unexpected', 'Deployment could not finish. Check your Cloudflare dashboard before retrying.', 502);
-    return page('Deployment incomplete', `<p>${escapeHTML(error.message)}</p><p><a href="/">Start again</a></p>`, error.status);
+    return page('Deployment stopped', `<div class="sheet alert"><p>${escapeHTML(error.message)}</p></div><p><a href="/">Back to setup</a></p>`, error.status);
   }
 }
 
