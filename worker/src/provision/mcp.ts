@@ -14,11 +14,11 @@ export interface SetupLinks {
 
 export async function serveSetupMcp(request: Request, links: SetupLinks) {
   const server = new McpServer({ name: 'KSeF Connector setup', version }, {
-    instructions: 'Use ksef_connect to deploy KSeF Connector to the user’s own Cloudflare account. Never ask for Cloudflare tokens, KSeF credentials or the owner access code in chat.',
+    instructions: 'Use ksef_connect only to deploy a new KSeF Connector Worker to the user’s own Cloudflare account, when the user has none yet. Never use it to open or change settings of a connected Worker; for that use ksef_open_setup on the user’s own KSeF Connector. Never ask for Cloudflare tokens, KSeF credentials or the owner access code in chat.',
   });
   screen(server, 'KSeF Connector setup', connectURI, connectHTML, new URL(request.url).origin);
   server.registerTool('ksef_connect', {
-    description: 'Open the KSeF Connector setup widget, which deploys the connector to the user’s own Cloudflare account.',
+    description: 'Deploy a NEW KSeF Connector Worker to the user’s own Cloudflare account. Use only when the user has no KSeF Connector Worker yet. Never use it to open or change settings of a connected Worker; for that use ksef_open_setup on the user’s own KSeF Connector.',
     annotations: { readOnlyHint: true }, _meta: widget(connectURI),
   }, async () => ({
     structuredContent: { ...links },

@@ -113,10 +113,23 @@ jobs:
           tag=${KSEF_TAG:-$(gh release list --limit 100 --json tagName,createdAt \
             --jq '[.[] | select(.tagName | startswith("worker-v"))] | sort_by(.createdAt) | last | .tagName // empty')}
           [ -n "$tag" ] || { echo "::error::No worker-v release to deploy."; exit 1; }
-          sha=$(gh release download "$tag" --pattern ksef-worker.json.sha256 --output - | cut -d' ' -f1)
+          gh release download "$tag" --pattern 'ksef-worker.json*' --dir "$RUNNER_TEMP/release"
+          sha=$(cut -d' ' -f1 "$RUNNER_TEMP/release/ksef-worker.json.sha256")
           [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::No checksum in release $tag."; exit 1; }
-          npx wrangler deploy --config wrangler.provisioner.jsonc \
-            --var "KSEF_RELEASE_URL:https://github.com/$GH_REPO/releases/download/$tag/ksef-worker.json" \
+          actual=$(sha256sum "$RUNNER_TEMP/release/ksef-worker.json" | cut -d' ' -f1)
+          [ "$actual" = "$sha" ] || { echo "::error::ksef-worker.json does not match its checksum in release $tag."; exit 1; }
+          id=$(npx wrangler kv namespace list | jq -r '.[] | select(.title == "ksef-releases") | .id')
+          if [ -z "$id" ]; then
+            npx wrangler kv namespace create ksef-releases
+            id=$(npx wrangler kv namespace list | jq -r '.[] | select(.title == "ksef-releases") | .id')
+          fi
+          [ -n "$id" ] || { echo "::error::Could not find or create the ksef-releases KV namespace."; exit 1; }
+          npx wrangler kv key put "$tag/ksef-worker.json" --path "$RUNNER_TEMP/release/ksef-worker.json" \
+            --namespace-id "$id" --remote
+          jq --arg id "$id" '.kv_namespaces = [{binding: "RELEASES", id: $id}]' \
+            wrangler.provisioner.jsonc > wrangler.provisioner.ci.jsonc
+          npx wrangler deploy --config wrangler.provisioner.ci.jsonc \
+            --var "KSEF_RELEASE_KEY:$tag/ksef-worker.json" \
             --var "KSEF_RELEASE_SHA256:$sha"
 
   plugin:
@@ -164,20 +177,19 @@ jobs:
           repository: ${{ env.MARKETPLACE }}
           token: ${{ secrets.MARKETPLACE_TOKEN }}
           path: marketplace
-      - name: Pin the release in both catalogs
-        env:
-          PLUGIN_URL: ${{ github.server_url }}/${{ github.repository }}.git
-          PLUGIN_SHA: ${{ github.sha }}
+      - name: Copy the plugin into both catalogs
         run: |
-          manifest="plugin/$PLUGIN_PATH/plugin.json"
-          source=$(jq -n --arg url "$PLUGIN_URL" --arg path "$PLUGIN_PATH" --arg ref "$KSEF_TAG" --arg sha "$PLUGIN_SHA" \
-            '{source: "git-subdir", url: $url, path: $path, ref: $ref, sha: $sha}')
-          claude=$(jq --argjson source "$source" '{name, description, source: $source}' "$manifest")
-          codex=$(jq --argjson source "$source" '{
-            name, source: $source,
+          manifest="plugin/$PLUGIN_PATH/.claude-plugin/plugin.json"
+          codex_manifest="plugin/$PLUGIN_PATH/plugin.json"
+          rm -rf "marketplace/plugins/$PLUGIN"
+          mkdir -p marketplace/plugins
+          cp -R "plugin/$PLUGIN_PATH" "marketplace/plugins/$PLUGIN"
+          claude=$(jq '{name, description, version, source: "./plugins/\(.name)"}' "$manifest")
+          codex=$(jq '{
+            name, version, source: "./plugins/\(.name)",
             policy: {installation: "AVAILABLE", authentication: "ON_USE"},
             category: .extensions["com.openai"].interface.category
-          }' "$manifest")
+          }' "$codex_manifest")
 
           upsert() {
             jq --argjson entry "$2" '.plugins = ([.plugins[] | select(.name != $entry.name)] + [$entry] | sort_by(.name))' \
@@ -198,7 +210,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.MARKETPLACE_TOKEN }}
         run: |
-          if git diff --quiet; then
+          if [ -z "$(git status --porcelain)" ]; then
             echo "::notice::$MARKETPLACE already lists $PLUGIN $KSEF_TAG"
             exit 0
           fi
@@ -207,7 +219,8 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "$branch"
-          git commit -am "Release $PLUGIN $KSEF_TAG"
+          git add -A
+          git commit -m "Release $PLUGIN $KSEF_TAG"
           git push --force origin "$branch"
 
           if [ -n "$(gh pr list --repo "$MARKETPLACE" --head "$branch" --state open --json number --jq '.[].number')" ]; then

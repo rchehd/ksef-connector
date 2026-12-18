@@ -1,15 +1,17 @@
 import { Buffer } from 'node:buffer';
 import { resolveLanguage } from '../../shared/language';
 import type { Language } from '../../shared/language';
-import { boundedText, KsefClient, ksefBase, readInvoice } from './ksef';
+import { boundedText, KsefClient, ksefBase, readInvoice, xmlHash } from './ksef';
 import { openIdentity } from './identity';
 import {
   activateConnection, disconnect, history, notificationsState, readConnection, readCredential, readLanguage, releaseDelivery,
   reserveDelivery, saveCheckpoint, saveSyncFailure, setChecked, setLanguage, setNotifications,
 } from './store';
 import type { Connection } from './store';
-import { AppError, ksefReference } from './types';
-import type { Credential, Env, InvoiceMeta, InvoiceSummary } from './types';
+import { AppError, dateOnly, ksefReference } from './types';
+import { version } from '../package.json';
+import { availableUpdate } from './update';
+import type { Credential, Env, Environment, InvoiceMeta, InvoiceSummary } from './types';
 
 const syncInterval = 60_000;
 const syncWindow = 5 * 86_400_000;
@@ -45,15 +47,15 @@ export async function checkConnection(env: Env) {
   return { connected: true, environment: connection.environment };
 }
 
-export async function settings(env: Env, owner = false) {
-  const [connection, language] = await Promise.all([readConnection(env), readLanguage(env)]);
+export async function settings(env: Env, origin: string, owner = false) {
+  const [connection, language, update] = await Promise.all([readConnection(env), readLanguage(env), availableUpdate(env, origin)]);
   const alerts = connection ? await notificationsState(env, connection) : null;
   return {
     connected: Boolean(connection), environment: connection?.environment, nip: owner ? connection?.nip : undefined, method: connection?.method,
     mockMode: Boolean(env.KSEF_MOCK_URL),
     certificateExpiry: connection?.certificate_expiry ?? null, lastConnectionCheck: connection?.checked_at ?? null,
     notificationsEnabled: Boolean(alerts?.enabled), lastSync: alerts?.checked_at ? new Date(alerts.checked_at).toISOString() : null,
-    lastSyncError: alerts?.last_error ?? null, ...language,
+    lastSyncError: alerts?.last_error ?? null, ...language, version, update,
   };
 }
 
@@ -119,37 +121,50 @@ export async function saveSettings(env: Env, request: Request, clientLocale?: La
   await check(new KsefClient(ksefBase(env, credential), credential, env.KSEF_MOCK_URL ? env.KSEF_MOCK : undefined));
   await activateConnection(env, credential, expiry, previous?.version ?? null);
   if (clientLocale) await setLanguage(env, undefined, clientLocale);
-  return settings(env, true);
+  return settings(env, new URL(request.url).origin, true);
 }
 
-export async function disconnectSettings(env: Env) {
+export async function disconnectSettings(env: Env, origin: string) {
   const connection = await activeConnection(env);
   await disconnect(env, connection.version);
-  return settings(env, true);
+  return settings(env, origin, true);
 }
 
-export async function updateNotifications(env: Env, enabled: boolean, clientLocale?: Language) {
+export async function updateNotifications(env: Env, origin: string, enabled: boolean, clientLocale?: Language) {
   const connection = await activeConnection(env);
   await setNotifications(env, connection, enabled);
   if (enabled && clientLocale) await setLanguage(env, undefined, clientLocale);
-  return settings(env, true);
+  return settings(env, origin, true);
 }
 
-export async function previewNotifications(env: Env) {
+export async function previewNotifications(env: Env, origin: string) {
   const connection = await activeConnection(env);
   const current = await notificationsState(env, connection);
   if (!current?.enabled || !current.checkpoint) throw new AppError('alerts_paused', 'Enable alerts before previewing a check.', 409);
   const now = Math.min(Date.now(), Date.parse(current.checkpoint) + syncWindow);
-  if (now <= Date.parse(current.checkpoint)) return { ...await settings(env, true), previewCount: 0 };
+  if (now <= Date.parse(current.checkpoint)) return { ...await settings(env, origin, true), previewCount: 0 };
   const window = await invoiceClient(env, connection).incoming(current.checkpoint, new Date(now).toISOString());
   const count = new Set(window.invoices.filter(invoice => Date.parse(invoice.receivedAt!) > Date.parse(current.checkpoint!))
     .map(invoice => invoice.ksefNumber)).size;
-  return { ...await settings(env, true), previewCount: count };
+  return { ...await settings(env, origin, true), previewCount: count };
 }
 
-export function addInvoiceLinks<T extends InvoiceSummary>(invoice: T, origin: string): T {
+const verificationHosts: Record<Environment, string> = {
+  test: 'https://qr-test.ksef.mf.gov.pl', demo: 'https://qr-demo.ksef.mf.gov.pl', production: 'https://qr.ksef.mf.gov.pl',
+};
+
+export function ksefUrl(environment: Environment, sellerNip?: string, issueDate?: string, hash?: string) {
+  if (!sellerNip || !issueDate || !hash || !/^\d{10}$/.test(sellerNip) || !dateOnly.test(issueDate) || !/^[A-Za-z0-9_-]+$/.test(hash)) return undefined;
+  const [year, month, day] = issueDate.split('-');
+
+  return `${verificationHosts[environment]}/invoice/${sellerNip}/${day}-${month}-${year}/${hash}`;
+}
+
+export function addInvoiceLinks<T extends InvoiceSummary>(invoice: T, origin: string, environment?: Environment): T {
   const path = `${origin}/invoice/${encodeURIComponent(invoice.ksefNumber)}`;
-  return { ...invoice, openUrl: path, xmlUrl: path + '/xml' };
+  const link = environment ? ksefUrl(environment, invoice.sellerNip, invoice.issueDate, invoice.invoiceHash) : undefined;
+
+  return { ...invoice, openUrl: path, xmlUrl: path + '/xml', ...link ? { ksefUrl: link } : {} };
 }
 
 export async function getInvoice(env: Env, origin: string, number: string) {
@@ -157,7 +172,9 @@ export async function getInvoice(env: Env, origin: string, number: string) {
   const connection = await activeConnection(env);
   const xml = await invoiceClient(env, connection).xml(number);
   try {
-    return addInvoiceLinks({ environment: connection.environment, ...readInvoice(xml, number) }, origin);
+    const invoice = { environment: connection.environment, ...readInvoice(xml, number), invoiceHash: await xmlHash(xml) };
+
+    return addInvoiceLinks(invoice, origin, connection.environment);
   } catch (error) {
     if (error instanceof AppError && error.code === 'unsupported_invoice') {
       return addInvoiceLinks({ environment: connection.environment, ksefNumber: number, message: error.message, messageCode: error.code }, origin);
@@ -186,7 +203,7 @@ function notificationMarkdown(invoices: InvoiceSummary[], language: Language) {
     const total = invoice.grossAmount ? `**${messages.total}** ${markdown([invoice.grossAmount, invoice.currency].filter(Boolean).join(' '))}` : undefined;
     const date = invoice.issueDate ? `**${messages.date}** ${markdown(invoice.issueDate)}` : undefined;
     return [`**${messages.title} · ${label}**`, supplier, total, date, `**${messages.number}** ${invoice.ksefNumber}`,
-      `[${messages.open}](${invoice.openUrl})`].filter(Boolean).join('  \n');
+      `[${messages.open}](${invoice.ksefUrl ?? invoice.openUrl})`].filter(Boolean).join('  \n');
   }).join('\n\n');
 }
 
@@ -220,13 +237,13 @@ export async function pollIncoming(env: Env, origin: string, clientLocale?: Lang
         const xml = await invoiceClient(env, connection).xml(row.ksef_number);
         try {
           const { lines: _, ...parsed } = readInvoice(xml, row.ksef_number);
-          summary = parsed;
+          summary = { ...parsed, invoiceHash: await xmlHash(xml) };
         } catch (error) {
           if (!(error instanceof AppError) || error.code !== 'unsupported_invoice') throw error;
           summary = { ksefNumber: row.ksef_number };
         }
       }
-      invoices.push(addInvoiceLinks(summary, origin));
+      invoices.push(addInvoiceLinks(summary, origin, connection.environment));
     }
   } catch (error) {
     await releaseDelivery(env, connection, deliveryId);

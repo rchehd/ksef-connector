@@ -54,7 +54,7 @@ test('submits mock credentials directly to the Worker and preserves a working se
   const app = (await inspector.renderTool('ksef_open_setup', {})).app();
   await expect(app.getByRole('heading', { name: 'KSeF Connector settings' })).toBeVisible();
   await expect(app.getByText('Synthetic KSeF test. Use demo credentials.')).toBeVisible();
-  await app.getByLabel('Worker owner access code').fill(ownerCode);
+  await expect(app.getByLabel('Worker owner access code')).toHaveCount(0);
   await app.getByLabel('Company NIP').fill(nip);
   await app.getByLabel('Authentication method').selectOption('token');
   await app.getByLabel('KSeF token', { exact: true }).fill(token);
@@ -118,7 +118,6 @@ test('follows the host locale and applies the saved language in a separate invoi
   const settings = (await inspector.renderTool('ksef_open_setup', {}, { locale: 'pl-PL' })).app();
   await expect(settings.getByRole('heading', { name: 'Ustawienia KSeF Connector' })).toBeVisible();
   await expect(settings.getByLabel('Język')).toHaveValue('auto');
-  await settings.getByLabel('Kod dostępu właściciela Workera').fill(ownerCode);
   await settings.getByLabel('Język').selectOption('ru');
   await settings.getByRole('button', { name: 'Zapisz język' }).click();
   await expect(settings.getByText('Язык сохранён.')).toBeVisible();
@@ -131,7 +130,6 @@ test('follows the host locale and applies the saved language in a separate invoi
 
   const reopened = (await inspector.renderTool('ksef_open_setup', {}, { locale: 'uk-UA' })).app();
   await expect(reopened.getByLabel('Язык')).toHaveValue('ru');
-  await reopened.getByLabel('Код доступа владельца Worker').fill(ownerCode);
   await reopened.getByLabel('Язык').selectOption('auto');
   await reopened.getByRole('button', { name: 'Сохранить язык' }).click();
   await expect(reopened.getByRole('heading', { name: 'Налаштування KSeF Connector' })).toBeVisible();

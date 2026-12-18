@@ -22,7 +22,8 @@ interface MetadataRow {
   issueDate?: string;
   grossAmount?: number;
   currency?: string;
-  seller?: { name?: string };
+  seller?: { name?: string; nip?: string };
+  invoiceHash?: string;
   buyer?: { name?: string };
   permanentStorageDate?: string;
 }
@@ -43,7 +44,24 @@ function summary(row: MetadataRow): InvoiceMeta {
     ksefNumber: row.ksefNumber, invoiceNumber: row.invoiceNumber, issueDate: row.issueDate,
     grossAmount: row.grossAmount == null ? undefined : String(row.grossAmount), currency: row.currency,
     seller: row.seller?.name, buyer: row.buyer?.name, receivedAt: row.permanentStorageDate,
+    sellerNip: row.seller?.nip, invoiceHash: row.invoiceHash ? toBase64Url(row.invoiceHash) : undefined,
   };
+}
+
+function toBase64Url(value: string) {
+  return value.replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
+export async function xmlHash(xml: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(xml));
+  return toBase64Url(Buffer.from(digest).toString('base64'));
+}
+
+function lineGross(net: string | undefined, gross: string | undefined, rate: string | undefined) {
+  if (gross || !net) return gross;
+  const positive = !!rate && /^\d+(?:[.,]\d+)?$/.test(rate) && Number(rate.replace(',', '.')) > 0;
+
+  return positive ? gross : net;
 }
 
 function invoiceDate(date: string) {
@@ -327,12 +345,12 @@ export function readInvoice(xml: string, ksefNumber: string): InvoiceDetail {
   return {
     ksefNumber, invoiceNumber: value(invoice, 'P_2'), grossAmount: value(invoice, 'P_15'),
     issueDate: value(invoice, 'P_1'), currency: value(invoice, 'KodWaluty'),
-    seller: value(root, 'Podmiot1', 'DaneIdentyfikacyjne', 'Nazwa'),
+    seller: value(root, 'Podmiot1', 'DaneIdentyfikacyjne', 'Nazwa'), sellerNip: value(root, 'Podmiot1', 'DaneIdentyfikacyjne', 'NIP'),
     buyer: value(root, 'Podmiot2', 'DaneIdentyfikacyjne', 'Nazwa'),
     dueDates: [...new Set(dates)].sort(),
     lines: children(invoice, 'FaWiersz').map(row => ({
       description: value(row, 'P_7'), quantity: value(row, 'P_8B'), unit: value(row, 'P_8A'),
-      net: value(row, 'P_11'), gross: value(row, 'P_11A'), taxRate: value(row, 'P_12'),
+      net: value(row, 'P_11'), gross: lineGross(value(row, 'P_11'), value(row, 'P_11A'), value(row, 'P_12')), taxRate: value(row, 'P_12'),
     })),
   };
 }

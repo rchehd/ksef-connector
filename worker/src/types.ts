@@ -6,6 +6,7 @@ export interface Env {
   OWNER_KEY?: string;
   MCP_API_KEY?: string;
   CREDENTIAL_KEY?: string;
+  KSEF_WIZARD_URL?: string;
   KSEF_MOCK_URL?: string;
   KSEF_MOCK?: Pick<Fetcher, 'fetch'>;
 }
@@ -31,6 +32,9 @@ export interface InvoiceSummary {
   currency?: string;
   openUrl?: string;
   xmlUrl?: string;
+  ksefUrl?: string;
+  sellerNip?: string;
+  invoiceHash?: string;
 }
 
 export interface InvoiceLine {

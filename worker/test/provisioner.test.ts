@@ -5,7 +5,7 @@ import { hex } from '../src/provision/release';
 
 const origin = 'https://deploy.example';
 const token = 'f'.repeat(40);
-const releaseUrl = 'https://github.com/rchehd/ksef-connector/releases/download/worker-v0.1.0/ksef-worker.json';
+const releaseKey = 'worker-v0.1.0/ksef-worker.json';
 const accountId = 'a'.repeat(32);
 const database = 'b'.repeat(8) + '-bbbb-bbbb-bbbb-' + 'b'.repeat(12);
 const namespace = 'c'.repeat(32);
@@ -26,7 +26,14 @@ function success(result: unknown) {
 async function fixture(scenario: 'success' | 'release' | 'migration' | 'multiple' = 'success') {
   const sha256 = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(packageBody))));
   const env = {
-    KSEF_RELEASE_URL: releaseUrl, KSEF_RELEASE_SHA256: scenario === 'release' ? '0'.repeat(64) : sha256,
+    KSEF_RELEASE_KEY: releaseKey,
+    KSEF_RELEASE_SHA256: scenario === 'release' ? '0'.repeat(64) : sha256,
+    RELEASES: {
+      get: async (key: string, type: string) => {
+        expect(type).toBe('arrayBuffer');
+        return key === releaseKey ? new TextEncoder().encode(packageBody).buffer : null;
+      },
+    },
   };
   const apiCalls: string[] = [];
   let ownerCode = '';
@@ -35,10 +42,6 @@ async function fixture(scenario: 'success' | 'release' | 'migration' | 'multiple
     const url = new URL(String(input));
     const method = init?.method ?? 'GET';
     const auth = new Headers(init?.headers).get('Authorization');
-    if (url.href === releaseUrl) {
-      expect(auth).toBeNull();
-      return new Response(packageBody);
-    }
     expect(url.hostname).toBe('api.cloudflare.com');
     expect(auth).toBe('Bearer ' + token);
     expect(init?.redirect).toBe('error');
@@ -77,11 +80,12 @@ async function fixture(scenario: 'success' | 'release' | 'migration' | 'multiple
       expect(metadata.bindings).toEqual([
         { type: 'd1', id: database, name: 'DB' },
         { type: 'kv_namespace', namespace_id: namespace, name: 'OAUTH_KV' },
+        { type: 'plain_text', name: 'KSEF_WIZARD_URL', text: expect.any(String) },
         { type: 'secret_text', name: 'OWNER_KEY', text: expect.stringMatching(/^[0-9a-f]{64}$/) },
         { type: 'secret_text', name: 'CREDENTIAL_KEY', text: expect.stringMatching(/^[0-9a-f]{64}$/) },
       ]);
-      ownerCode = metadata.bindings[2].text;
-      expect(ownerCode).not.toBe(metadata.bindings[3].text);
+      ownerCode = metadata.bindings[3].text;
+      expect(ownerCode).not.toBe(metadata.bindings[4].text);
       expect((form.get('index.js') as Blob).type).toBe('application/javascript+module');
       expect((form.get('widget.html') as Blob).type).toBe('text/plain');
       return success({});

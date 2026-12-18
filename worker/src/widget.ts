@@ -11,7 +11,7 @@ export function screen(server: McpServer, name: string, uri: string, html: strin
   server.registerResource(name, uri, { mimeType }, async () => ({
     contents: [{
       uri, mimeType, text: html.replaceAll('__KSEF_WORKER_ORIGIN__', () => escapeHTML(origin)),
-      _meta: { ui: { csp: { connectDomains: [origin] } } },
+      _meta: { ui: { csp: { connectDomains: [origin] }, permissions: { clipboardWrite: {} } } },
     }],
   }));
 }

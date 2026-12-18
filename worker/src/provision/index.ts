@@ -1,16 +1,17 @@
 import { z } from 'zod';
+import { logo, styles } from '../brand';
 import { AppError, escapeHTML } from '../types';
 import { widgetOrigin } from '../widget';
-import { provision } from './cloudflare';
+import { provision, update, workerOrigin } from './cloudflare';
 import { serveSetupMcp } from './mcp';
-import { logo } from './logo';
-import { loadRelease, releaseURL } from './release';
+import { loadRelease, releaseKey } from './release';
 
 const tokensPage = 'https://dash.cloudflare.com/profile/api-tokens';
 const apiToken = /^[A-Za-z0-9_-]{32,128}$/;
 const configSchema = z.object({
-  KSEF_RELEASE_URL: z.string().regex(releaseURL),
+  KSEF_RELEASE_KEY: z.string().regex(releaseKey),
   KSEF_RELEASE_SHA256: z.string().regex(/^[a-f0-9]{64}$/),
+  RELEASES: z.custom<KVNamespace>(value => typeof value === 'object' && value !== null && typeof (value as KVNamespace).get === 'function'),
 });
 
 type Config = z.infer<typeof configSchema>;
@@ -28,35 +29,6 @@ const tokenTemplate = tokensPage + '?' + new URLSearchParams({
 }).toString().replaceAll('+', '%20');
 
 const links = { signupURL: 'https://dash.cloudflare.com/sign-up', tokenURL: tokenTemplate, tokensURL: tokensPage };
-
-const styles = `
-  :root{--paper:#f4f7f8;--sheet:#fff;--ink:#1f5673;--ink-2:#48697b;--rule:#d3e0e6;--seal:#d99a43;--alert:#9c3b2b;color-scheme:light dark}
-  @media (prefers-color-scheme:dark){:root{--paper:#0e1a21;--sheet:#13232c;--ink:#9ccbdd;--ink-2:#8fa9b6;--rule:#24404d;--alert:#e08a74}}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
-  main{max-width:36rem;margin:0 auto;padding:clamp(1.5rem,6vh,4rem) 1.25rem 3rem}
-  header{display:flex;align-items:center;gap:.75rem;margin-bottom:2rem;font:600 1.15rem/1 Charter,"Bitstream Charter","Iowan Old Style",Georgia,serif}
-  header svg{flex:none}
-  h1{margin:0 0 .75rem;font:600 clamp(1.7rem,5vw,2.2rem)/1.15 Charter,"Bitstream Charter","Iowan Old Style",Georgia,serif;letter-spacing:-.01em}
-  p{margin:0 0 1rem;color:var(--ink-2);max-width:34em}
-  a{color:var(--ink);text-decoration-color:var(--seal);text-decoration-thickness:2px;text-underline-offset:3px}
-  a:hover{text-decoration-thickness:3px}
-  ol{list-style:none;counter-reset:step;margin:1.75rem 0;padding:0;border-top:1px solid var(--rule)}
-  ol li{counter-increment:step;display:grid;grid-template-columns:2.25rem 1fr;padding:.85rem 0;border-bottom:1px solid var(--rule)}
-  ol li::before{content:counter(step);color:var(--seal);font:600 1.35rem/1.2 Charter,"Iowan Old Style",Georgia,serif}
-  .sheet{background:var(--sheet);border-top:3px solid var(--ink);padding:1.25rem 1.25rem 1.5rem;margin:1.5rem 0}
-  label{display:block;font-weight:600;margin-bottom:1rem}
-  label span{display:block;font-weight:400;font-size:.9rem;color:var(--ink-2)}
-  input,textarea{display:block;width:100%;margin-top:.4rem;padding:.65rem .75rem;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-bottom:2px solid var(--ink);border-radius:2px}
-  textarea{resize:none;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.9rem;word-break:break-all}
-  button{font:600 1rem/1 system-ui,sans-serif;color:var(--sheet);background:var(--ink);border:0;border-radius:2px;padding:.85rem 1.6rem;cursor:pointer}
-  button:hover{filter:brightness(1.1)}
-  .sheet button{margin-top:1.25rem}
-  :focus-visible{outline:3px solid var(--seal);outline-offset:2px}
-  .alert{border-top-color:var(--alert)}
-  .alert p{color:var(--ink)}
-  .sheet p:last-child{margin-bottom:0}
-`;
 
 function page(title: string, body: string, status = 200) {
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -84,6 +56,50 @@ const start = () => page('Connect KSeF to your own Cloudflare', `<p>Setup puts t
     <button type="submit">Deploy</button>
   </form>`);
 
+function updatePage(worker: string, version: string) {
+  return page('Update KSeF Connector', `<p>Worker <strong>${escapeHTML(new URL(worker).host)}</strong> will be updated to version ${escapeHTML(version)}. Your connector address, sign-in and KSeF credentials stay the same.</p>
+  <ol>
+    <li><span>Sign in to <a href="${tokensPage}" ${external}>Cloudflare</a> with the account that holds this Worker.</span></li>
+    <li><span><a href="${escapeHTML(tokenTemplate)}" ${external}>Create an access token</a>. The permissions are already filled in. Under Account Resources choose your account, select Create Token and copy it. An existing token that is still valid and has these permissions also works.</span></li>
+    <li><span>Paste the token below and select Update. It is used once and not stored.</span></li>
+  </ol>
+  <form class="sheet" method="post" action="/update">
+    <input type="hidden" name="worker" value="${escapeHTML(worker)}">
+    <label for="token">Cloudflare access token</label>
+    <input id="token" type="password" name="token" required autocomplete="off" spellcheck="false">
+    <button type="submit">Update</button>
+  </form>`);
+}
+
+function readWorker(value: unknown) {
+  const worker = typeof value === 'string' ? value : '';
+  if (!workerOrigin.test(worker)) throw new AppError('worker_not_found', 'This is not a KSeF Worker address.', 400);
+  return worker;
+}
+
+async function showUpdate(url: URL, config: Config) {
+  const worker = readWorker(url.searchParams.get('worker'));
+  const { version } = await loadPinned(config);
+  return updatePage(worker, version);
+}
+
+async function runUpdate(request: Request, config: Config, fetcher: typeof fetch) {
+  const form = await request.formData().catch(() => undefined);
+  const token = readToken(form?.get('token'));
+  const worker = readWorker(form?.get('worker'));
+  const result = await update(token, worker, await loadPinned(config), new URL(request.url).origin, fetcher);
+  return page('KSeF Connector updated', `<p>Your Worker now runs version ${escapeHTML(result.version)}.</p>
+    <ol>
+      <li><span><a href="${tokensPage}" ${external}>Delete the access token</a> in Cloudflare. It is no longer needed.</span></li>
+      <li><span>Return to the chat and reopen KSeF Connector settings. Your connector address, sign-in and KSeF credentials stay the same.</span></li>
+    </ol>`);
+}
+
+function releaseInfo(config: Config) {
+  const version = config.KSEF_RELEASE_KEY.match(/^worker-v(.+)\//)?.[1];
+  return Response.json({ version }, { headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=300' } });
+}
+
 function readToken(value: unknown) {
   const token = typeof value === 'string' ? value.trim() : '';
   if (!apiToken.test(token)) {
@@ -92,9 +108,10 @@ function readToken(value: unknown) {
   return token;
 }
 
-async function install(token: string, config: Config, fetcher: typeof fetch) {
-  const release = await loadRelease(config.KSEF_RELEASE_URL, config.KSEF_RELEASE_SHA256, fetcher);
-  const { endpoint, ownerKey } = await provision(token, release, fetcher);
+const loadPinned = (config: Config) => loadRelease(config.RELEASES, config.KSEF_RELEASE_KEY, config.KSEF_RELEASE_SHA256);
+
+async function install(token: string, config: Config, wizardOrigin: string, fetcher: typeof fetch) {
+  const { endpoint, ownerKey } = await provision(token, await loadPinned(config), wizardOrigin, fetcher);
   return { endpoint, ownerKey };
 }
 
@@ -116,7 +133,7 @@ async function deployAPI(request: Request, config: Config, fetcher: typeof fetch
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   try {
     const token = readToken(request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1]);
-    return Response.json(await install(token, config, fetcher), { headers });
+    return Response.json(await install(token, config, new URL(request.url).origin, fetcher), { headers });
   } catch (reason) {
     const error = failure(reason);
     return Response.json({ error: error.code, message: error.message }, { status: error.status, headers });
@@ -125,7 +142,7 @@ async function deployAPI(request: Request, config: Config, fetcher: typeof fetch
 
 async function deploy(request: Request, config: Config, fetcher: typeof fetch) {
   const token = readToken((await request.formData().catch(() => undefined))?.get('token'));
-  const result = await install(token, config, fetcher);
+  const result = await install(token, config, new URL(request.url).origin, fetcher);
   return page('KSeF Connector is ready', `<p>Save both values now. The owner code is shown only once and cannot be recovered.</p>
     <div class="sheet">
       <label for="address">Connector address<span>Add it to Claude or ChatGPT.</span></label>
@@ -147,6 +164,11 @@ export async function serveProvisioner(request: Request, env: unknown, fetcher: 
   const url = new URL(request.url);
   try {
     if (url.pathname === '/' && request.method === 'GET') return start();
+    if (url.pathname === '/api/release' && request.method === 'GET') return releaseInfo(config.data);
+    if (url.pathname === '/update' && request.method === 'GET') return await showUpdate(url, config.data);
+    if (url.pathname === '/update' && request.method === 'POST' && request.headers.get('Origin') === url.origin) {
+      return await runUpdate(request, config.data, fetcher);
+    }
     if (url.pathname === '/mcp') return await serveSetupMcp(request, links);
     if (url.pathname === '/api/deploy' && ['POST', 'OPTIONS'].includes(request.method)) {
       return await deployAPI(request, config.data, fetcher);
