@@ -214,7 +214,7 @@ describe('isolated Worker on the synthetic KSeF API', () => {
     expect(token.status, await token.clone().text()).toBe(200);
     const credentials = await token.json() as { access_token: string; refresh_token: string };
     expect(credentials.refresh_token).toBeTruthy();
-    expect((await rpc<ToolList>('tools/list', {}, credentials.access_token)).tools).toHaveLength(7);
+    expect((await rpc<ToolList>('tools/list', {}, credentials.access_token)).tools).toHaveLength(9);
     expect((await request('/api/settings', { headers: { Authorization: 'Bearer ' + credentials.access_token } })).status).toBe(401);
     const refreshed = await request('/oauth/token', {
       method: 'POST', body: new URLSearchParams({
@@ -224,7 +224,7 @@ describe('isolated Worker on the synthetic KSeF API', () => {
     });
     expect(refreshed.status, await refreshed.clone().text()).toBe(200);
     const next = await refreshed.json() as { access_token: string };
-    expect((await rpc<ToolList>('tools/list', {}, next.access_token)).tools).toHaveLength(7);
+    expect((await rpc<ToolList>('tools/list', {}, next.access_token)).tools).toHaveLength(9);
   });
 
   it('exposes widgets over authenticated MCP without returning credentials', async () => {
