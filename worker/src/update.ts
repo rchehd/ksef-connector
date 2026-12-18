@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { version } from '../package.json';
 import type { Env } from './types';
+import { wizardOrigin } from './wizard';
 
 const release = z.object({ version: z.string().regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/) });
 
@@ -17,10 +18,11 @@ function isNewer(latest: string, current: string) {
 }
 
 export async function availableUpdate(env: Env, origin: string) {
-  if (!env.KSEF_WIZARD_URL) return undefined;
+  const wizard = wizardOrigin(env);
+
+  if (!wizard) return undefined;
 
   try {
-    const wizard = new URL(env.KSEF_WIZARD_URL).origin;
     const response = await fetch(wizard + '/api/release', { redirect: 'error', signal: AbortSignal.timeout(3000) });
     const latest = release.parse(await response.json()).version;
 

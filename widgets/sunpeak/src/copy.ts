@@ -73,6 +73,16 @@ const en = {
   yes: 'Yes',
   no: 'No',
   paymentLocal: 'Payment marks stay in your Worker and are not sent to KSeF.',
+  licenseKey: 'License key',
+  licenseKeyHint: 'Leave empty to start a free 30-day trial.',
+  licenseActive: (kind: string, date: string) => `${kind === 'paid' ? 'License' : 'Trial'} active until ${date}.`,
+  licenseExpiring: (date: string) => `Your license ends on ${date}. Enter a new key to keep KSeF access.`,
+  licenseGrace: (date: string) => `Your license has ended. KSeF access stops on ${date} unless you enter a new key.`,
+  licenseBlocked: 'KSeF access is off because the license is not active. Enter a license key.',
+  saveLicense: 'Save key',
+  licenseSaved: 'License key saved.',
+  requestLicense: 'Request a license',
+  requestLicenseBody: (account: string) => `Hello, I would like a KSeF Connector license. Cloudflare account ID: ${account}`,
 };
 
 const pl: typeof en = {
@@ -146,6 +156,16 @@ const pl: typeof en = {
   yes: 'Tak',
   no: 'Nie',
   paymentLocal: 'Oznaczenia płatności zostają w Twoim Workerze i nie trafiają do KSeF.',
+  licenseKey: 'Klucz licencji',
+  licenseKeyHint: 'Zostaw puste, aby rozpocząć bezpłatny 30-dniowy okres próbny.',
+  licenseActive: (kind: string, date: string) => `${kind === 'paid' ? 'Licencja' : 'Okres próbny'} aktywn${kind === 'paid' ? 'a' : 'y'} do ${date}.`,
+  licenseExpiring: (date: string) => `Licencja kończy się ${date}. Wpisz nowy klucz, aby zachować dostęp do KSeF.`,
+  licenseGrace: (date: string) => `Licencja wygasła. Dostęp do KSeF zostanie wyłączony ${date}, jeśli nie wpiszesz nowego klucza.`,
+  licenseBlocked: 'Dostęp do KSeF jest wyłączony, bo licencja nie jest aktywna. Wpisz klucz licencji.',
+  saveLicense: 'Zapisz klucz',
+  licenseSaved: 'Klucz licencji zapisany.',
+  requestLicense: 'Poproś o licencję',
+  requestLicenseBody: (account: string) => `Dzień dobry, proszę o licencję KSeF Connector. ID konta Cloudflare: ${account}`,
 };
 
 const uk: typeof en = {
@@ -220,6 +240,16 @@ const uk: typeof en = {
   yes: 'Так',
   no: 'Ні',
   paymentLocal: "Позначки оплати зберігаються у вашому Worker'і й не надсилаються в KSeF.",
+  licenseKey: 'Ключ ліцензії',
+  licenseKeyHint: 'Залиште порожнім, щоб почати безкоштовний пробний період на 30 днів.',
+  licenseActive: (kind: string, date: string) => `${kind === 'paid' ? 'Ліцензія активна' : 'Пробний період активний'} до ${date}.`,
+  licenseExpiring: (date: string) => `Ліцензія закінчується ${date}. Введіть новий ключ, щоб не втратити доступ до KSeF.`,
+  licenseGrace: (date: string) => `Ліцензія закінчилась. Доступ до KSeF вимкнеться ${date}, якщо не ввести новий ключ.`,
+  licenseBlocked: 'Доступ до KSeF вимкнено, бо ліцензія неактивна. Введіть ключ ліцензії.',
+  saveLicense: 'Зберегти ключ',
+  licenseSaved: 'Ключ ліцензії збережено.',
+  requestLicense: 'Запросити ліцензію',
+  requestLicenseBody: (account: string) => `Добрий день, прошу ліцензію KSeF Connector. ID акаунта Cloudflare: ${account}`,
 };
 
 const ru: typeof en = {
@@ -294,6 +324,16 @@ const ru: typeof en = {
   yes: 'Да',
   no: 'Нет',
   paymentLocal: 'Отметки об оплате хранятся в вашем Worker и не отправляются в KSeF.',
+  licenseKey: 'Ключ лицензии',
+  licenseKeyHint: 'Оставьте пустым, чтобы начать бесплатный пробный период на 30 дней.',
+  licenseActive: (kind: string, date: string) => `${kind === 'paid' ? 'Лицензия активна' : 'Пробный период активен'} до ${date}.`,
+  licenseExpiring: (date: string) => `Лицензия заканчивается ${date}. Введите новый ключ, чтобы сохранить доступ к KSeF.`,
+  licenseGrace: (date: string) => `Лицензия закончилась. Доступ к KSeF отключится ${date}, если не ввести новый ключ.`,
+  licenseBlocked: 'Доступ к KSeF отключён, потому что лицензия неактивна. Введите ключ лицензии.',
+  saveLicense: 'Сохранить ключ',
+  licenseSaved: 'Ключ лицензии сохранён.',
+  requestLicense: 'Запросить лицензию',
+  requestLicenseBody: (account: string) => `Здравствуйте, прошу лицензию KSeF Connector. ID аккаунта Cloudflare: ${account}`,
 };
 
 export const copies = { en, pl, uk, ru };

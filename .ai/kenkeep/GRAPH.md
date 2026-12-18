@@ -1,11 +1,11 @@
 ---
 schema_version: 3
-nodes_hash: 'sha256:81891cfd44b2b8c14a3918cead54af8412c430a6c60caf37acdee2467ff57647'
-node_count: 18
+nodes_hash: 'sha256:12104121cebab82239dab626862f2a077f296333dd310cd0334b44100ba973ae'
+node_count: 19
 ---
 # kenkeep Graph
 
-Total nodes: 18
+Total nodes: 19
 
 ## map-codex-plugin-package
 
@@ -66,6 +66,15 @@ Total nodes: 18
 - **path:** worker/map-ksef-worker-overview.md
 - **tags:** architecture, worker, mcp
 - **derived_from:** README.md
+
+## map-license-keys-come-from-the-shared-keledones-license-worker
+
+- **kind:** map
+- **title:** License keys come from the shared keledones-license Worker
+- **path:** deployment/map-license-keys-come-from-the-shared-keledones-license-worker.md
+- **tags:** licensing, deployment, worker, provisioner
+- **relates_to:** map-deployment-wizard-worker, map-ksef-worker-overview
+- **derived_from:** f6901497-26a5-4bc7-872e-4428fda1cfce:map:0
 
 ## map-users-add-their-worker-as-a-custom-connector-by-hand-in-web-chat
 

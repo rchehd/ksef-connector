@@ -8,6 +8,9 @@ export interface Env {
   CREDENTIAL_KEY?: string;
   KSEF_WIZARD_URL?: string;
   KSEF_MOCK_URL?: string;
+  LICENSE_KEY?: string;
+  KSEF_ACCOUNT_ID?: string;
+  KSEF_LICENSE_EMAIL?: string;
   KSEF_MOCK?: Pick<Fetcher, 'fetch'>;
 }
 

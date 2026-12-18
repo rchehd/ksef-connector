@@ -39,7 +39,21 @@ jobs:
       - run: npx playwright install --with-deps --only-shell chromium
         working-directory: widgets/sunpeak
       - run: npm --prefix worker run test:widgets
-      - run: npm --prefix worker run package:worker
+      - name: Package the Worker with pinned wizard address and license key
+        env:
+          KSEF_WIZARD_ORIGIN: ${{ vars.KSEF_WIZARD_URL }}
+          KSEF_LICENSE_PUBLIC_KEY: ${{ vars.KSEF_LICENSE_PUBLIC_KEY }}
+          RELEASE_BUILD: ${{ startsWith(github.ref, 'refs/tags/worker-v') }}
+        run: |
+          if [ "$RELEASE_BUILD" = true ] && [ -z "$KSEF_WIZARD_ORIGIN" ]; then
+            echo "::error::Set the KSEF_WIZARD_URL repository variable to the wizard's https origin."
+            exit 1
+          fi
+          if [ "$RELEASE_BUILD" = true ] && [ -z "$KSEF_LICENSE_PUBLIC_KEY" ]; then
+            echo "::error::Set the KSEF_LICENSE_PUBLIC_KEY repository variable."
+            exit 1
+          fi
+          npm --prefix worker run package:worker
       - run: npm --prefix worker run verify:provisioner
       - uses: actions/upload-artifact@v7
         if: startsWith(github.ref, 'refs/tags/worker-v')
@@ -105,6 +119,7 @@ jobs:
           KSEF_TAG: ${{ startsWith(github.ref, 'refs/tags/worker-v') && github.ref_name || '' }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KSEF_LICENSE_EMAIL: ${{ vars.KSEF_LICENSE_EMAIL }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::error::Set the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets."
@@ -128,9 +143,12 @@ jobs:
             --namespace-id "$id" --remote
           jq --arg id "$id" '.kv_namespaces = [{binding: "RELEASES", id: $id}]' \
             wrangler.provisioner.jsonc > wrangler.provisioner.ci.jsonc
+          extra=()
+          [ -n "$KSEF_LICENSE_EMAIL" ] && extra=(--var "KSEF_LICENSE_EMAIL:$KSEF_LICENSE_EMAIL")
           npx wrangler deploy --config wrangler.provisioner.ci.jsonc \
             --var "KSEF_RELEASE_KEY:$tag/ksef-worker.json" \
-            --var "KSEF_RELEASE_SHA256:$sha"
+            --var "KSEF_RELEASE_SHA256:$sha" \
+            "${extra[@]}"
 
   plugin:
     if: startsWith(github.ref, 'refs/tags/v')
