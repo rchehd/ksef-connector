@@ -3,6 +3,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import type { Language, LanguagePreference } from '../../shared/language';
 import { AppError, scopeOf } from './types';
 import type { Credential, Env, Environment, InvoiceMeta } from './types';
+import { masterKey, openText, sealText } from './vault';
 
 export interface Connection {
   version: string;
@@ -28,16 +29,9 @@ interface Delivery {
   notified_at: number | null;
 }
 
-function key(env: Env) {
-  if (!env.CREDENTIAL_KEY || !/^[0-9a-f]{64}$/i.test(env.CREDENTIAL_KEY)) {
-    throw new AppError('storage_key_required', 'Configure a 32-byte CREDENTIAL_KEY in Worker Secrets.', 503);
-  }
-  return Buffer.from(env.CREDENTIAL_KEY, 'hex');
-}
-
 function seal(env: Env, credential: Credential, version: string) {
   const iv = randomBytes(12);
-  const secretKey = key(env);
+  const secretKey = masterKey(env);
   const cipher = createCipheriv('aes-256-gcm', secretKey, iv);
   secretKey.fill(0);
   cipher.setAAD(Buffer.from(`${version}:${scopeOf(credential)}:${credential.method}`));
@@ -49,7 +43,7 @@ function seal(env: Env, credential: Credential, version: string) {
 }
 
 export function readCredential(env: Env, connection: Connection): Credential {
-  const secretKey = key(env);
+  const secretKey = masterKey(env);
   try {
     const [iv, tag, body] = connection.encrypted.split('.').map(value => Buffer.from(value, 'base64url'));
     const decipher = createDecipheriv('aes-256-gcm', secretKey, iv);
@@ -93,13 +87,56 @@ export async function activateConnection(env: Env, credential: Credential, expir
 }
 
 export async function disconnect(env: Env, version: string) {
-  const [, result] = await env.DB.batch([
+  const [, , result] = await env.DB.batch([
     env.DB.prepare(`UPDATE notification_contexts SET enabled = 0, enabled_at = NULL, checkpoint = NULL,
       checked_at = NULL, sync_id = NULL, last_error = NULL
+      WHERE scope = (SELECT environment || '/' || nip FROM connection WHERE slot = 1 AND version = ?)`).bind(version),
+    env.DB.prepare(`DELETE FROM invoice_cache
       WHERE scope = (SELECT environment || '/' || nip FROM connection WHERE slot = 1 AND version = ?)`).bind(version),
     env.DB.prepare('DELETE FROM connection WHERE slot = 1 AND version = ?').bind(version),
   ]);
   if (!result.meta.changes) throw new AppError('settings_changed', 'The connection changed. Refresh settings and retry.', 409);
+}
+
+export async function readCachedXml(env: Env, connection: Connection, number: string) {
+  const scope = scopeOf(connection);
+  const row = await env.DB.prepare('SELECT sealed, used_at FROM invoice_cache WHERE scope = ? AND ksef_number = ?')
+    .bind(scope, number).first<{ sealed: string; used_at: number }>();
+
+  if (!row) return undefined;
+
+  let xml: string;
+  try {
+    xml = openText(env, row.sealed, `${scope}:${number}`);
+  } catch (error) {
+    if (!(error instanceof AppError) || error.code !== 'storage_key_invalid') throw error;
+    await env.DB.prepare('DELETE FROM invoice_cache WHERE scope = ? AND ksef_number = ?').bind(scope, number).run();
+
+    return undefined;
+  }
+
+  if (Date.now() - row.used_at > 86_400_000) {
+    await env.DB.prepare('UPDATE invoice_cache SET used_at = ? WHERE scope = ? AND ksef_number = ?')
+      .bind(Date.now(), scope, number).run();
+  }
+
+  return xml;
+}
+
+export async function cacheXml(env: Env, connection: Connection, number: string, xml: string) {
+  if (xml.length > 1_000_000) return;
+
+  const scope = scopeOf(connection);
+  const now = Date.now();
+  const sealed = sealText(env, xml, `${scope}:${number}`);
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO invoice_cache(scope, ksef_number, sealed, stored_at, used_at)
+      SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM connection WHERE version = ?)
+      ON CONFLICT(scope, ksef_number) DO UPDATE SET sealed = excluded.sealed, used_at = excluded.used_at`)
+      .bind(scope, number, sealed, now, now, connection.version),
+    env.DB.prepare(`DELETE FROM invoice_cache WHERE scope = ? AND rowid NOT IN
+      (SELECT rowid FROM invoice_cache WHERE scope = ? ORDER BY used_at DESC LIMIT 2000)`).bind(scope, scope),
+  ]);
 }
 
 export async function setChecked(env: Env, version: string) {

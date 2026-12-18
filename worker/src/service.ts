@@ -4,7 +4,7 @@ import type { Language } from '../../shared/language';
 import { boundedText, KsefClient, ksefBase, readInvoice, xmlHash } from './ksef';
 import { openIdentity } from './identity';
 import {
-  activateConnection, disconnect, history, notificationsState, readConnection, readCredential, readLanguage, releaseDelivery,
+  activateConnection, cacheXml, disconnect, history, notificationsState, readCachedXml, readConnection, readCredential, readLanguage, releaseDelivery,
   reserveDelivery, saveCheckpoint, saveSyncFailure, setChecked, setLanguage, setNotifications, startNotifications,
 } from './store';
 import type { Connection } from './store';
@@ -32,6 +32,25 @@ export function invoiceClient(env: Env, connection: Connection) {
     };
   }
   return activeClient.client;
+}
+
+export async function invoiceXml(env: Env, connection: Connection, number: string) {
+  try {
+    const cached = await readCachedXml(env, connection, number);
+    if (cached !== undefined) return cached;
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    console.error(JSON.stringify({ operation: 'invoice_cache_read', code: 'cache_error' }));
+  }
+
+  const xml = await invoiceClient(env, connection).xml(number);
+  try {
+    await cacheXml(env, connection, number, xml);
+  } catch {
+    console.error(JSON.stringify({ operation: 'invoice_cache_write', code: 'cache_error' }));
+  }
+
+  return xml;
 }
 
 async function check(client: KsefClient) {
@@ -176,7 +195,7 @@ export function addInvoiceLinks<T extends InvoiceSummary>(invoice: T, origin: st
 export async function getInvoice(env: Env, origin: string, number: string) {
   if (!ksefReference.test(number)) throw new AppError('invalid_reference', 'Enter a valid KSeF invoice number.');
   const connection = await activeConnection(env);
-  const xml = await invoiceClient(env, connection).xml(number);
+  const xml = await invoiceXml(env, connection, number);
   try {
     const invoice = { environment: connection.environment, ...readInvoice(xml, number), invoiceHash: await xmlHash(xml) };
 
@@ -249,7 +268,7 @@ export async function pollIncoming(env: Env, origin: string, clientLocale?: Lang
     for (const row of rows) {
       let summary: InvoiceSummary | undefined = summaries.get(row.ksef_number);
       if (!summary) {
-        const xml = await invoiceClient(env, connection).xml(row.ksef_number);
+        const xml = await invoiceXml(env, connection, row.ksef_number);
         try {
           const { lines: _, ...parsed } = readInvoice(xml, row.ksef_number);
           summary = { ...parsed, invoiceHash: await xmlHash(xml) };
