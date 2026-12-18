@@ -23,5 +23,5 @@ Clients (Codex, Claude) add the Worker's MCP address, approve access on its sign
 <!-- kk:citations:start -->
 # Citations
 
-[1] [README.md](../../../README.md)
+[1] [README.md](../../../../README.md)
 <!-- kk:citations:end -->

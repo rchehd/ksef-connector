@@ -23,5 +23,5 @@ Verify with `npm --prefix worker run` scripts: `lint:ts`, `check`, `test`, `test
 <!-- kk:citations:start -->
 # Citations
 
-[1] [README.md](../../../README.md)
+[1] [README.md](../../../../README.md)
 <!-- kk:citations:end -->

@@ -21,5 +21,5 @@ In **KSeF settings** the language is **Automatic** (follow the client language) 
 <!-- kk:citations:start -->
 # Citations
 
-[1] [README.md](../../../README.md)
+[1] [README.md](../../../../README.md)
 <!-- kk:citations:end -->
