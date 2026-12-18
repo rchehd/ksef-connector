@@ -23,5 +23,5 @@ When changing this, run `lint:plugin` after `build:plugin`.
 <!-- kk:citations:start -->
 # Citations
 
-[1] [README.md](../../../README.md)
+[1] [README.md](../../../../README.md)
 <!-- kk:citations:end -->

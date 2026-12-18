@@ -25,5 +25,5 @@ Source is a local plan; verify against `worker/migrations/` and `worker/src/stor
 <!-- kk:citations:start -->
 # Citations
 
-[1] [KSEF-WORKER-PLAN.local.md](../../../KSEF-WORKER-PLAN.local.md)
+[1] [KSEF-WORKER-PLAN.local.md](../../../../KSEF-WORKER-PLAN.local.md)
 <!-- kk:citations:end -->

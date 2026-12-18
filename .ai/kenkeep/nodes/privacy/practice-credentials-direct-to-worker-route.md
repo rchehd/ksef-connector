@@ -23,5 +23,5 @@ New credentials are validated (including invoice read access) before activation;
 <!-- kk:citations:start -->
 # Citations
 
-[1] [KSEF-WORKER-PLAN.local.md](../../../KSEF-WORKER-PLAN.local.md)
+[1] [KSEF-WORKER-PLAN.local.md](../../../../KSEF-WORKER-PLAN.local.md)
 <!-- kk:citations:end -->
