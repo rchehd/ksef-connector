@@ -4,14 +4,14 @@ import type { Language } from '../../shared/language';
 import { boundedText, KsefClient, ksefBase, readInvoice, xmlHash } from './ksef';
 import { openIdentity } from './identity';
 import {
-  activateConnection, cacheXml, disconnect, history, notificationsState, readCachedXml, readConnection, readCredential, readLanguage, releaseDelivery,
-  reserveDelivery, saveCheckpoint, saveSyncFailure, setChecked, setLanguage, setNotifications, startNotifications,
+  activateConnection, cacheXml, deleteMark, disconnect, history, notificationsState, readCachedXml, readConnection, readCredential, readLanguage,
+  readMark, readMarks, releaseDelivery, reserveDelivery, saveMark, saveCheckpoint, saveSyncFailure, setChecked, setLanguage, setNotifications, startNotifications,
 } from './store';
 import type { Connection } from './store';
 import { AppError, dateOnly, ksefReference } from './types';
 import { version } from '../package.json';
 import { availableUpdate } from './update';
-import type { Credential, Env, Environment, InvoiceMeta, InvoiceSummary } from './types';
+import type { Credential, Env, Environment, InvoiceDetail, InvoiceMeta, InvoiceSummary, PaymentStatus } from './types';
 
 const syncInterval = 60_000;
 const syncWindow = 5 * 86_400_000;
@@ -53,9 +53,12 @@ export async function invoiceXml(env: Env, connection: Connection, number: strin
   return xml;
 }
 
+function warsawToday() {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
 async function check(client: KsefClient) {
-  const dates = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit' });
-  const date = dates.format(new Date());
+  const date = warsawToday();
   await client.list('incoming', date, date, 0);
 }
 
@@ -192,20 +195,91 @@ export function addInvoiceLinks<T extends InvoiceSummary>(invoice: T, origin: st
   return { ...invoice, openUrl: path, xmlUrl: path + '/xml', ...link ? { ksefUrl: link } : {} };
 }
 
+function paymentStatus(invoice: InvoiceDetail | undefined, mark: { paidOn: string; note?: string } | undefined): PaymentStatus {
+  if (invoice?.paidInInvoice) return { status: 'paid', source: 'invoice', paidOn: invoice.invoicePaidOn };
+
+  if (mark) return { status: 'paid', source: 'manual', paidOn: mark.paidOn, note: mark.note };
+
+  const today = warsawToday();
+
+  if (invoice?.dueDates?.some(date => date < today)) return { status: 'overdue' };
+
+  return { status: 'unpaid' };
+}
+
+async function safeMark(env: Env, connection: Connection, number: string) {
+  try {
+    return await readMark(env, connection, number);
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    console.error(JSON.stringify({ operation: 'payment_mark_read', code: 'storage_error' }));
+
+    return undefined;
+  }
+}
+
 export async function getInvoice(env: Env, origin: string, number: string) {
   if (!ksefReference.test(number)) throw new AppError('invalid_reference', 'Enter a valid KSeF invoice number.');
   const connection = await activeConnection(env);
   const xml = await invoiceXml(env, connection, number);
+  const mark = await safeMark(env, connection, number);
   try {
-    const invoice = { environment: connection.environment, ...readInvoice(xml, number), invoiceHash: await xmlHash(xml) };
+    const { paidInInvoice, invoicePaidOn, ...parsed } = readInvoice(xml, number);
+    const invoice = {
+      environment: connection.environment, ...parsed, invoiceHash: await xmlHash(xml),
+      payment: paymentStatus({ ...parsed, ksefNumber: number, paidInInvoice, invoicePaidOn }, mark),
+    };
 
     return addInvoiceLinks(invoice, origin, connection.environment);
   } catch (error) {
     if (error instanceof AppError && error.code === 'unsupported_invoice') {
-      return addInvoiceLinks({ environment: connection.environment, ksefNumber: number, message: error.message, messageCode: error.code }, origin);
+      return addInvoiceLinks({
+        environment: connection.environment, ksefNumber: number, message: error.message, messageCode: error.code,
+        payment: paymentStatus(undefined, mark),
+      }, origin);
     }
     throw error;
   }
+}
+
+export async function markPaid(env: Env, origin: string, number: string, paidOn?: string, note?: string) {
+  const current = await getInvoice(env, origin, number);
+
+  if (current.payment?.source === 'invoice') {
+    throw new AppError('paid_in_invoice', 'This invoice is already marked as paid in KSeF data.', 409);
+  }
+  await saveMark(env, await activeConnection(env), number, paidOn ?? warsawToday(), note?.trim() || undefined);
+
+  return getInvoice(env, origin, number);
+}
+
+export async function unmarkPaid(env: Env, origin: string, number: string) {
+  if (!ksefReference.test(number)) throw new AppError('invalid_reference', 'Enter a valid KSeF invoice number.');
+  await deleteMark(env, await activeConnection(env), number);
+
+  return getInvoice(env, origin, number);
+}
+
+export async function listInvoices(env: Env, origin: string, direction: 'incoming' | 'outgoing', from: string, to: string, page: number) {
+  const connection = await activeConnection(env);
+  const result = await invoiceClient(env, connection).list(direction, from, to, page);
+  let marks = new Map<string, string>();
+  try {
+    marks = await readMarks(env, connection, result.invoices.map(invoice => invoice.ksefNumber));
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    console.error(JSON.stringify({ operation: 'payment_mark_read', code: 'storage_error' }));
+  }
+
+  return {
+    ...result, direction, fromDate: from, toDate: to,
+    invoices: result.invoices.map(invoice => {
+      const linked = addInvoiceLinks(invoice, origin, connection.environment);
+      const paidOn = marks.get(invoice.ksefNumber);
+
+      return paidOn ? { ...linked, payment: { status: 'paid' as const, source: 'manual' as const, paidOn } } : linked;
+    }),
+  };
 }
 
 function markdown(value: string) {

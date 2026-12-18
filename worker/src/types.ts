@@ -21,6 +21,13 @@ export type Credential = Context & (
   { method: 'certificate'; certificate: string; key: string; password: string }
 );
 
+export interface PaymentStatus {
+  status: 'paid' | 'unpaid' | 'overdue';
+  source?: 'invoice' | 'manual';
+  paidOn?: string;
+  note?: string;
+}
+
 export interface InvoiceSummary {
   ksefNumber: string;
   invoiceNumber?: string;
@@ -35,6 +42,7 @@ export interface InvoiceSummary {
   ksefUrl?: string;
   sellerNip?: string;
   invoiceHash?: string;
+  payment?: PaymentStatus;
 }
 
 export interface InvoiceLine {
@@ -48,6 +56,8 @@ export interface InvoiceLine {
 
 export interface InvoiceDetail extends InvoiceSummary {
   lines?: InvoiceLine[];
+  paidInInvoice?: boolean;
+  invoicePaidOn?: string;
 }
 
 export interface InvoiceMeta extends InvoiceSummary {

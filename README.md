@@ -1,6 +1,6 @@
 # KSeF Connector
 
-Read-only MCP for Poland’s KSeF 2.0. Each user deploys the TypeScript Worker in their own Cloudflare account. The Sunpeak widgets handle token or certificate setup, invoice previews, and notification history.
+Read-only MCP for Poland’s KSeF 2.0. Payment marks are the only data it writes, and they stay in the Worker's D1. Each user deploys the TypeScript Worker in their own Cloudflare account. The Sunpeak widgets handle token or certificate setup, invoice previews, and notification history.
 
 ## Test locally
 
@@ -90,7 +90,7 @@ Set the `RELEASES` binding `id` in `wrangler.provisioner.jsonc` to the namespace
 
 ### Stored data
 
-The Worker stores KSeF credentials and cached invoice XML in D1 encrypted with AES-256-GCM; the invoice key is derived from `CREDENTIAL_KEY`. It keeps up to 2000 recently used invoices per NIP and environment, and disconnecting the credential deletes them. NIP, KSeF numbers and dates stay readable because queries need them.
+The Worker stores KSeF credentials and cached invoice XML in D1 encrypted with AES-256-GCM; the invoice key is derived from `CREDENTIAL_KEY`. It keeps up to 2000 recently used invoices per NIP and environment, and disconnecting the credential deletes them. NIP, KSeF numbers and dates stay readable because queries need them. Payment marks are stored per NIP and environment with an encrypted optional note and survive disconnecting the credential.
 
 ### Update a Worker
 

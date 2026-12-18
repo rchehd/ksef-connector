@@ -342,12 +342,15 @@ export function readInvoice(xml: string, ksefNumber: string): InvoiceDetail {
   if (!invoice) throw new AppError('unsupported_invoice', 'This invoice format is available as original XML.', 422);
   const dates = children(field(invoice, 'Platnosc'), 'TerminPlatnosci')
     .map(row => value(row, 'Termin')).filter((date): date is string => !!date);
+  const paid = value(invoice, 'Platnosc', 'Zaplacono') === '1';
+  const paidOn = value(invoice, 'Platnosc', 'DataZaplaty');
   return {
     ksefNumber, invoiceNumber: value(invoice, 'P_2'), grossAmount: value(invoice, 'P_15'),
     issueDate: value(invoice, 'P_1'), currency: value(invoice, 'KodWaluty'),
     seller: value(root, 'Podmiot1', 'DaneIdentyfikacyjne', 'Nazwa'), sellerNip: value(root, 'Podmiot1', 'DaneIdentyfikacyjne', 'NIP'),
     buyer: value(root, 'Podmiot2', 'DaneIdentyfikacyjne', 'Nazwa'),
     dueDates: [...new Set(dates)].sort(),
+    ...paid && { paidInInvoice: true, ...paidOn && dateOnly.test(paidOn) && { invoicePaidOn: paidOn } },
     lines: children(invoice, 'FaWiersz').map(row => ({
       description: value(row, 'P_7'), quantity: value(row, 'P_8B'), unit: value(row, 'P_8A'),
       net: value(row, 'P_11'), gross: lineGross(value(row, 'P_11'), value(row, 'P_11A'), value(row, 'P_12')), taxRate: value(row, 'P_12'),
