@@ -1,0 +1,26 @@
+{
+  "tool": "ksef_open_history",
+  "userMessage": "Show recent demo notifications",
+  "toolResult": {
+    "structuredContent": {
+      "notifications": [
+        {
+          "ksefNumber": "1234567890-20261217-ABCDEF123456-02",
+          "invoiceNumber": "DEMO/2026/002",
+          "seller": "Example Office Supply",
+          "notifiedAt": "2026-12-17 09:02 CET",
+          "grossAmount": "247.8",
+          "currency": "PLN"
+        },
+        {
+          "ksefNumber": "1234567890-20261201-ABCDEF123456-01",
+          "invoiceNumber": "DEMO/2026/001",
+          "seller": "Example Supplier",
+          "notifiedAt": "2026-12-01 09:02 CET",
+          "grossAmount": "123.00",
+          "currency": "PLN"
+        }
+      ]
+    }
+  }
+}

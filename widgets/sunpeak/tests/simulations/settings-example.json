@@ -1,0 +1,15 @@
+{
+  "tool": "ksef_open_setup",
+  "userMessage": "Show the demo KSeF settings",
+  "toolResult": {
+    "structuredContent": {
+      "connected": true,
+      "environment": "demo",
+      "method": "token",
+      "mockMode": true,
+      "notificationsEnabled": false,
+      "language": "auto",
+      "clientLanguage": "pl"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "typescript/no-explicit-any": "error"
+  },
+  "overrides": [
+    {
+      "files": ["widgets/sunpeak/src/index-resource.tsx"],
+      "rules": { "eslint/no-unused-vars": "off" }
+    }
+  ],
+  "ignorePatterns": ["**/generated/**", "**/dist/**", "**/plugin-dist/**"]
+}

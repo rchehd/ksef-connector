@@ -1,0 +1,71 @@
+name: KSeF Worker
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            worker/package-lock.json
+            widgets/sunpeak/package-lock.json
+      - run: npm ci --prefix widgets/sunpeak
+      - run: npm ci --prefix worker
+      - run: npm --prefix worker run lint:ts
+      - run: npm --prefix worker run check
+      - run: npm --prefix worker run build:plugin
+      - run: npm --prefix worker run lint:plugin
+      - run: npm --prefix worker test
+      - run: npx playwright install --with-deps --only-shell chromium
+        working-directory: widgets/sunpeak
+      - run: npm --prefix worker run test:widgets
+      - run: npm --prefix worker run package:worker
+      - run: npm --prefix worker run verify:provisioner
+      - uses: actions/upload-artifact@v7
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: ksef-worker
+          path: |
+            worker/release/ksef-worker.json
+            worker/release/ksef-worker.json.sha256
+            LICENSE.md
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ksef-worker
+      - name: Publish the checked Worker bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          KSEF_TAG: ${{ github.ref_name }}
+        run: |
+          cd worker/release
+          sha256sum --check ksef-worker.json.sha256
+          test "$KSEF_TAG" = "v$(jq -r .version ksef-worker.json)"
+          gh release create "$KSEF_TAG" --verify-tag --generate-notes ksef-worker.json ksef-worker.json.sha256 ../../LICENSE.md

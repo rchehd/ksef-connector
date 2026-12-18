@@ -1,0 +1,194 @@
+import { useRef, useState } from 'react';
+import { useTheme, useToolData, type ResourceConfig } from 'sunpeak';
+import { translatedError } from '../../../../../shared/errors';
+import { isLanguage, languages } from '../../../../../shared/language';
+import type { LanguagePreference } from '../../../../../shared/language';
+import { useLanguage } from '../../copy';
+import type { LanguageSettings } from '../../copy';
+
+export const resource: ResourceConfig = {
+  title: 'KSeF settings',
+  description: 'Manage your KSeF credentials and invoice notifications.',
+};
+
+interface Settings extends LanguageSettings {
+  connected: boolean;
+  mockMode?: boolean;
+  environment?: string;
+  nip?: string;
+  method?: 'token' | 'certificate';
+  certificateExpiry?: string | null;
+  lastConnectionCheck?: string | null;
+  notificationsEnabled?: boolean;
+  lastSync?: string | null;
+  lastSyncError?: string | null;
+  previewCount?: number;
+}
+
+type Success = 'ownerLoaded' | 'credentialsSaved' | 'accessVerified' | 'languageSaved' | 'alertsPaused' | 'alertsEnabled' | 'disconnectedSuccess';
+type Feedback = { kind: 'success'; key: Success } | { kind: 'preview'; count: number } |
+  { kind: 'error'; code?: string; text?: string };
+
+export function WorkerSettingsResource() {
+  const { output } = useToolData<unknown, Settings>();
+  const [updated, setUpdated] = useState<Settings>();
+  const [method, setMethod] = useState<'token' | 'certificate'>();
+  const [pending, setPending] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback>();
+  const [languageDraft, setLanguageDraft] = useState<LanguagePreference>();
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const owner = useRef<HTMLInputElement>(null);
+  const theme = useTheme();
+  const state = updated ?? output;
+  const { language, detected, copy: t } = useLanguage(state);
+  const selectedLanguage = languageDraft ?? state?.language ?? 'auto';
+  const selectedMethod = method ?? state?.method ?? 'token';
+  const origin = document.querySelector<HTMLMetaElement>('meta[name="ksef-worker-origin"]')?.content;
+
+  async function send(path: string, method: 'GET' | 'POST' | 'DELETE', body?: FormData | string, success?: Success) {
+    if (!origin || pending || !owner.current?.reportValidity()) return;
+    setPending(true);
+    try {
+      const target = new URL(path, origin);
+      if (target.origin !== origin || (target.protocol !== 'https:' &&
+        !(target.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(target.hostname)))) {
+        setFeedback({ kind: 'error', text: t.openSettings });
+        return;
+      }
+      const headers = new Headers({ Authorization: `Bearer ${owner.current.value}` });
+      if (detected) headers.set('Accept-Language', detected);
+      if (typeof body === 'string') headers.set('Content-Type', 'application/json');
+      const request: RequestInit = { method, headers, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' };
+      if (method === 'POST' && body !== undefined) request.body = body;
+      const reply = await fetch(target, request);
+      const result = await reply.json() as Settings & { error?: string; message?: string };
+      if (!reply.ok) {
+        setFeedback({ kind: 'error', code: result.error, text: result.message });
+        return;
+      }
+      setUpdated(result);
+      if (path === '/api/language') setLanguageDraft(undefined);
+      setFeedback(result.previewCount !== undefined ? { kind: 'preview', count: result.previewCount } :
+        success ? { kind: 'success', key: success } : undefined);
+      if (path === '/api/settings') {
+        for (const name of ['token', 'certificate', 'key', 'password']) {
+          const field = form.current?.elements.namedItem(name);
+          if (field instanceof HTMLInputElement) field.value = '';
+        }
+      }
+    } catch {
+      setFeedback({ kind: 'error' });
+    } finally { setPending(false); setConfirmDisconnect(false); }
+  }
+
+  function save() {
+    if (form.current?.reportValidity()) void send('/api/settings', 'POST', new FormData(form.current), 'credentialsSaved');
+  }
+
+  const feedbackText = feedback?.kind === 'success' ? t[feedback.key] :
+    feedback?.kind === 'preview' ? t.previewCount(feedback.count) :
+      feedback?.kind === 'error' ? translatedError(language, feedback.code, feedback.text || t.settingsError) : undefined;
+  const environment = state?.environment === 'production' ? t.production : state?.environment?.toUpperCase();
+
+  return <main lang={language} className="p-3 p-sm-4 bg-body text-body rounded" data-bs-theme={theme}>
+    <h1 className="h4">{t.settings}</h1>
+    {state?.mockMode && <p className="text-body-secondary">{t.demo}</p>}
+    <p role="status">{state?.connected ? `${t.connected} ${environment}${state.nip ? ` · NIP ${state.nip}` : ''}` : t.disconnected}</p>
+    {state?.certificateExpiry && <p className="text-body-secondary">{t.expires} {state.certificateExpiry}</p>}
+    {state?.lastConnectionCheck && <p className="text-body-secondary">{t.checked} {new Date(state.lastConnectionCheck).toLocaleString(language)}</p>}
+    <div className="mb-3">
+      <label className="form-label" htmlFor="owner-access">{t.ownerCode}</label>
+      <input className="form-control" id="owner-access" ref={owner} type="password" autoComplete="off" minLength={32} maxLength={256} required />
+      {state?.connected && !state.nip && <button className="btn btn-link px-0" type="button" disabled={pending}
+        onClick={() => void send('/api/settings', 'GET', undefined, 'ownerLoaded')}>{t.loadCompany}</button>}
+    </div>
+    <div className="mb-3">
+      <label className="form-label" htmlFor="ksef-language">{t.language}</label>
+      <div className="d-flex flex-wrap gap-2">
+        <select className="form-select w-auto" id="ksef-language" disabled={pending || !origin} value={selectedLanguage} onChange={event => {
+          const value = event.currentTarget.value;
+          if (value === 'auto' || isLanguage(value)) setLanguageDraft(value);
+        }}>
+          <option value="auto">{t.automatic}</option>
+          {Object.entries(languages).map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
+        </select>
+        <button className="btn btn-outline-primary" type="button" disabled={pending || !origin}
+          onClick={() => void send('/api/language', 'POST', JSON.stringify({ language: selectedLanguage }), 'languageSaved')}>{t.saveLanguage}</button>
+      </div>
+    </div>
+    <form ref={form} autoComplete="off" onSubmit={event => { event.preventDefault(); save(); }}>
+      <fieldset disabled={pending || !origin}>
+        <div className="row g-3 mb-3">
+          <div className="col-sm-6">
+            <label className="form-label" htmlFor="worker-environment">{t.environment}</label>
+            <select className="form-select" id="worker-environment" name="environment" key={`${state?.environment}/${state?.mockMode}`}
+              defaultValue={state?.environment ?? (state?.mockMode ? 'demo' : 'test')}>
+              {!state?.mockMode && <option value="test">TEST</option>}
+              <option value="demo">DEMO</option>
+              {!state?.mockMode && <option value="production">{t.production}</option>}
+            </select>
+          </div>
+          <div className="col-sm-6">
+            <label className="form-label" htmlFor="worker-nip">{t.nip}</label>
+            <input id="worker-nip" className="form-control" name="nip" inputMode="numeric" pattern="[0-9]{10}" maxLength={10}
+              key={state?.nip} defaultValue={state?.nip} required />
+          </div>
+        </div>
+        <div className="mb-3">
+          <label className="form-label" htmlFor="worker-method">{t.authMethod}</label>
+          <select className="form-select" id="worker-method" name="method" value={selectedMethod}
+            onChange={event => setMethod(event.target.value === 'certificate' ? 'certificate' : 'token')}>
+            <option value="token">{t.token}</option><option value="certificate">{t.certificate}</option>
+          </select>
+        </div>
+        {selectedMethod === 'token' ? <div className="mb-3">
+          <label className="form-label" htmlFor="worker-token">{t.token}</label>
+          <input className="form-control" id="worker-token" name="token" type="password" maxLength={4096} required />
+        </div> : <>
+          <div className="mb-3">
+            <label className="form-label" htmlFor="worker-certificate">{t.certificateFile}</label>
+            <input className="form-control" id="worker-certificate" name="certificate" type="file" accept=".crt,.cer,.pem" required />
+          </div>
+          <div className="mb-3">
+            <label className="form-label" htmlFor="worker-key">{t.privateKey}</label>
+            <input className="form-control" id="worker-key" name="key" type="file" accept=".key,.pem" required />
+          </div>
+          <div className="mb-3">
+            <label className="form-label" htmlFor="worker-password">{t.password}</label>
+            <input className="form-control" id="worker-password" name="password" type="password" maxLength={1024} required />
+          </div>
+        </>}
+        <div className="d-flex flex-wrap gap-2">
+          <button type="button" className="btn btn-primary" onClick={save}>{t.verifySave}</button>
+          {state?.connected && <button type="button" className="btn btn-outline-secondary"
+            onClick={() => void send('/api/check', 'POST', undefined, 'accessVerified')}>{t.checkSaved}</button>}
+        </div>
+      </fieldset>
+    </form>
+    {state?.connected && <section className="border-top mt-4 pt-3">
+      <h2 className="h5">{t.alerts}</h2>
+      <p className="text-body-secondary">{t.schedule}</p>
+      <p>{state.notificationsEnabled ? t.alertsEnabled : t.alertsPaused}
+        {state.lastSync ? ` · ${t.lastCheck} ${new Date(state.lastSync).toLocaleString(language)}` : ''}</p>
+      {state.lastSyncError && <p className="text-danger">{t.syncError} {translatedError(language, state.lastSyncError, state.lastSyncError)}</p>}
+      <div className="d-flex flex-wrap gap-2">
+        <button type="button" className="btn btn-outline-primary" disabled={pending} onClick={() => void send(
+          '/api/notifications', 'POST', JSON.stringify({ enabled: !state.notificationsEnabled }),
+          state.notificationsEnabled ? 'alertsPaused' : 'alertsEnabled',
+        )}>{state.notificationsEnabled ? t.pauseAlerts : t.enableAlerts}</button>
+        {state.notificationsEnabled && <button type="button" className="btn btn-outline-secondary" disabled={pending}
+          onClick={() => void send('/api/notifications/check', 'POST')}>{t.previewCheck}</button>}
+        {!confirmDisconnect ? <button type="button" className="btn btn-outline-danger" disabled={pending}
+          onClick={() => setConfirmDisconnect(true)}>{t.disconnect}</button> : <>
+          <button type="button" className="btn btn-danger" disabled={pending}
+            onClick={() => void send('/api/settings', 'DELETE', undefined, 'disconnectedSuccess')}>{t.confirmDisconnect}</button>
+          <button type="button" className="btn btn-outline-secondary" onClick={() => setConfirmDisconnect(false)}>{t.cancel}</button>
+        </>}
+      </div>
+    </section>}
+    <p className={`mt-3 mb-0 ${feedback?.kind === 'error' ? 'text-danger' : 'text-body-secondary'}`} role="status">
+      {pending ? t.working : feedbackText}
+    </p>
+  </main>;
+}
