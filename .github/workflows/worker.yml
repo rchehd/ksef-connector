@@ -105,6 +105,7 @@ jobs:
           KSEF_TAG: ${{ startsWith(github.ref, 'refs/tags/worker-v') && github.ref_name || '' }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KSEF_LICENSE_EMAIL: ${{ vars.KSEF_LICENSE_EMAIL }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::error::Set the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets."
@@ -128,9 +129,12 @@ jobs:
             --namespace-id "$id" --remote
           jq --arg id "$id" '.kv_namespaces = [{binding: "RELEASES", id: $id}]' \
             wrangler.provisioner.jsonc > wrangler.provisioner.ci.jsonc
+          extra=()
+          [ -n "$KSEF_LICENSE_EMAIL" ] && extra=(--var "KSEF_LICENSE_EMAIL:$KSEF_LICENSE_EMAIL")
           npx wrangler deploy --config wrangler.provisioner.ci.jsonc \
             --var "KSEF_RELEASE_KEY:$tag/ksef-worker.json" \
-            --var "KSEF_RELEASE_SHA256:$sha"
+            --var "KSEF_RELEASE_SHA256:$sha" \
+            "${extra[@]}"
 
   plugin:
     if: startsWith(github.ref, 'refs/tags/v')

@@ -1,8 +1,11 @@
 import { z } from 'zod';
 import { logo, styles } from '../brand';
+import { accountPattern, licenseKeyPattern, licenseProduct } from '../license-types';
+import type { LicenseRPC } from '../license-types';
 import { AppError, escapeHTML } from '../types';
 import { widgetOrigin } from '../widget';
 import { provision, update, workerOrigin } from './cloudflare';
+import { grantForDeploy, grantForUpdate, readLicenseKey } from './license';
 import { serveSetupMcp } from './mcp';
 import { loadRelease, releaseKey } from './release';
 
@@ -12,6 +15,8 @@ const configSchema = z.object({
   KSEF_RELEASE_KEY: z.string().regex(releaseKey),
   KSEF_RELEASE_SHA256: z.string().regex(/^[a-f0-9]{64}$/),
   RELEASES: z.custom<KVNamespace>(value => typeof value === 'object' && value !== null && typeof (value as KVNamespace).get === 'function'),
+  LICENSES: z.custom<LicenseRPC>(value => typeof value === 'object' && value !== null && 'check' in value).optional(),
+  KSEF_LICENSE_EMAIL: z.preprocess(value => value === '' ? undefined : value, z.string().email().optional()),
 });
 
 type Config = z.infer<typeof configSchema>;
@@ -53,6 +58,8 @@ const start = () => page('Connect KSeF to your own Cloudflare', `<p>Setup puts t
   <form class="sheet" method="post" action="/deploy">
     <label for="token">Cloudflare access token</label>
     <input id="token" type="password" name="token" required autocomplete="off" spellcheck="false">
+    <label for="license_key" style="margin-top:1.25rem">License key (optional)<span>Leave empty to start a free 30-day trial.</span></label>
+    <input id="license_key" type="text" name="license_key" maxlength="64" autocomplete="off" spellcheck="false">
     <button type="submit">Deploy</button>
   </form>`);
 
@@ -67,6 +74,8 @@ function updatePage(worker: string, version: string) {
     <input type="hidden" name="worker" value="${escapeHTML(worker)}">
     <label for="token">Cloudflare access token</label>
     <input id="token" type="password" name="token" required autocomplete="off" spellcheck="false">
+    <label for="license_key" style="margin-top:1.25rem">License key (optional)<span>Needed only if this account has no active license.</span></label>
+    <input id="license_key" type="text" name="license_key" maxlength="64" autocomplete="off" spellcheck="false">
     <button type="submit">Update</button>
   </form>`);
 }
@@ -87,8 +96,13 @@ async function runUpdate(request: Request, config: Config, fetcher: typeof fetch
   const form = await request.formData().catch(() => undefined);
   const token = readToken(form?.get('token'));
   const worker = readWorker(form?.get('worker'));
-  const result = await update(token, worker, await loadPinned(config), new URL(request.url).origin, fetcher);
-  return page('KSeF Connector updated', `<p>Your Worker now runs version ${escapeHTML(result.version)}.</p>
+  const key = readLicenseKey(form?.get('license_key'));
+  const licenses = config.LICENSES;
+  const license = licenses && {
+    resolve: (account: string) => grantForUpdate(licenses, account, key), contact: config.KSEF_LICENSE_EMAIL,
+  };
+  const result = await update(token, worker, await loadPinned(config), new URL(request.url).origin, fetcher, license);
+  return page('KSeF Connector updated', `<p>Your Worker now runs version ${escapeHTML(result.version)}.</p>${licenseLine(result.license)}
     <ol>
       <li><span><a href="${tokensPage}" ${external}>Delete the access token</a> in Cloudflare. It is no longer needed.</span></li>
       <li><span>Return to the chat and reopen KSeF Connector settings. Your connector address, sign-in and KSeF credentials stay the same.</span></li>
@@ -108,11 +122,19 @@ function readToken(value: unknown) {
   return token;
 }
 
+function licenseLine(license?: { kind: string; expiresAt: string }) {
+  return license ? `<p>License: ${license.kind === 'paid' ? 'Paid' : 'Trial'} until ${escapeHTML(license.expiresAt.slice(0, 10))}.</p>` : '';
+}
+
 const loadPinned = (config: Config) => loadRelease(config.RELEASES, config.KSEF_RELEASE_KEY, config.KSEF_RELEASE_SHA256);
 
-async function install(token: string, config: Config, wizardOrigin: string, fetcher: typeof fetch) {
-  const { endpoint, ownerKey } = await provision(token, await loadPinned(config), wizardOrigin, fetcher);
-  return { endpoint, ownerKey };
+async function install(token: string, config: Config, wizardOrigin: string, fetcher: typeof fetch, key?: string) {
+  const licenses = config.LICENSES;
+  const license = licenses && {
+    resolve: (account: string) => grantForDeploy(licenses, account, key), contact: config.KSEF_LICENSE_EMAIL,
+  };
+  const { endpoint, ownerKey, license: granted } = await provision(token, await loadPinned(config), wizardOrigin, fetcher, license);
+  return { endpoint, ownerKey, license: granted };
 }
 
 function failure(reason: unknown) {
@@ -128,12 +150,13 @@ async function deployAPI(request: Request, config: Config, fetcher: typeof fetch
   }
   const headers = new Headers({
     'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization', 'Cache-Control': 'no-store', Vary: 'Origin',
+    'Access-Control-Allow-Headers': 'Authorization, X-License-Key', 'Cache-Control': 'no-store', Vary: 'Origin',
   });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   try {
     const token = readToken(request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1]);
-    return Response.json(await install(token, config, new URL(request.url).origin, fetcher), { headers });
+    const key = readLicenseKey(request.headers.get('X-License-Key'));
+    return Response.json(await install(token, config, new URL(request.url).origin, fetcher, key), { headers });
   } catch (reason) {
     const error = failure(reason);
     return Response.json({ error: error.code, message: error.message }, { status: error.status, headers });
@@ -141,8 +164,10 @@ async function deployAPI(request: Request, config: Config, fetcher: typeof fetch
 }
 
 async function deploy(request: Request, config: Config, fetcher: typeof fetch) {
-  const token = readToken((await request.formData().catch(() => undefined))?.get('token'));
-  const result = await install(token, config, new URL(request.url).origin, fetcher);
+  const form = await request.formData().catch(() => undefined);
+  const token = readToken(form?.get('token'));
+  const key = readLicenseKey(form?.get('license_key'));
+  const result = await install(token, config, new URL(request.url).origin, fetcher, key);
   return page('KSeF Connector is ready', `<p>Save both values now. The owner code is shown only once and cannot be recovered.</p>
     <div class="sheet">
       <label for="address">Connector address<span>Add it to Claude or ChatGPT.</span></label>
@@ -155,7 +180,42 @@ async function deploy(request: Request, config: Config, fetcher: typeof fetch) {
       <li><span>In Claude or ChatGPT, add a custom connector with the connector address.</span></li>
       <li><span>Sign in on your connector’s page with the owner code.</span></li>
       <li><span>In the chat, open KSeF Connector settings and add your KSeF token or certificate.</span></li>
-    </ol>`);
+    </ol>${licenseLine(result.license)}`);
+}
+
+async function licenseAPI(request: Request, config: Config) {
+  const headers = { 'Cache-Control': 'no-store' };
+  const invalid = () => Response.json({ valid: false, reason: 'invalid_input' }, { status: 400, headers });
+  const body = await request.text().catch(() => '');
+
+  if (body.length > 1024) return invalid();
+
+  let input: unknown;
+  try {
+    input = JSON.parse(body);
+  } catch {
+    return invalid();
+  }
+
+  const { key, account } = typeof input === 'object' && input ? input as Record<string, unknown> : {};
+
+  const keyed = typeof key === 'string' && licenseKeyPattern.test(key);
+
+  if ((key !== undefined && !keyed) || typeof account !== 'string' || !accountPattern.test(account)) return invalid();
+
+  const licenses = config.LICENSES;
+
+  if (!licenses) return Response.json({ valid: false, reason: 'unavailable' }, { status: 503, headers });
+
+  try {
+    const result = keyed ? await licenses.check(licenseProduct, key, account) : await licenses.account(licenseProduct, account);
+
+    return Response.json(result, { headers });
+  } catch {
+    console.error(JSON.stringify({ operation: 'license_check', code: 'unavailable' }));
+
+    return Response.json({ valid: false, reason: 'unavailable' }, { status: 503, headers });
+  }
 }
 
 export async function serveProvisioner(request: Request, env: unknown, fetcher: typeof fetch = fetch) {
@@ -169,6 +229,7 @@ export async function serveProvisioner(request: Request, env: unknown, fetcher: 
     if (url.pathname === '/update' && request.method === 'POST' && request.headers.get('Origin') === url.origin) {
       return await runUpdate(request, config.data, fetcher);
     }
+    if (url.pathname === '/api/license' && request.method === 'POST') return await licenseAPI(request, config.data);
     if (url.pathname === '/mcp') return await serveSetupMcp(request, links);
     if (url.pathname === '/api/deploy' && ['POST', 'OPTIONS'].includes(request.method)) {
       return await deployAPI(request, config.data, fetcher);

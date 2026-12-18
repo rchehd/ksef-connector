@@ -75,7 +75,7 @@ async function singleAccount(call: Call) {
   if (accounts.length !== 1 || (result.result_info?.total_count ?? 1) > 1 || (result.result_info?.total_pages ?? 1) > 1) {
     throw new AppError('account_selection', 'Limit the API token to one Cloudflare account under Account Resources, then try again.');
   }
-  return `/accounts/${accounts[0].id}`;
+  return { id: accounts[0].id, base: `/accounts/${accounts[0].id}` };
 }
 
 async function workersSubdomain(call: Call, path: string, name: string) {
@@ -87,9 +87,20 @@ async function workersSubdomain(call: Call, path: string, name: string) {
   return subdomain.parse((await call('register a workers.dev subdomain', path, json('PUT', { subdomain: name }))).result).subdomain;
 }
 
-export async function provision(token: string, release: WorkerRelease, wizardOrigin: string, fetcher: typeof fetch) {
+interface DeployLicense {
+  resolve(accountId: string): Promise<{ key: string; kind: 'demo' | 'paid'; expiresAt: string }>;
+  contact?: string;
+}
+
+interface UpdateLicense {
+  resolve(accountId: string): Promise<{ key?: string; kind: 'demo' | 'paid'; expiresAt: string }>;
+  contact?: string;
+}
+
+export async function provision(token: string, release: WorkerRelease, wizardOrigin: string, fetcher: typeof fetch, license?: DeployLicense) {
   const call = client(token, fetcher);
-  const base = await singleAccount(call);
+  const { id, base } = await singleAccount(call);
+  const granted = await license?.resolve(id);
   const name = 'ksef-' + newSecret().slice(0, 24);
   const script = base + '/workers/scripts/' + name;
   const domain = await workersSubdomain(call, base + '/workers/subdomain', name);
@@ -114,6 +125,11 @@ export async function provision(token: string, release: WorkerRelease, wizardOri
       { type: 'plain_text', name: 'KSEF_WIZARD_URL', text: wizardOrigin },
       { type: 'secret_text', name: 'OWNER_KEY', text: ownerKey },
       { type: 'secret_text', name: 'CREDENTIAL_KEY', text: newSecret() },
+      ...granted ? [
+        { type: 'secret_text', name: 'LICENSE_KEY', text: granted.key },
+        { type: 'plain_text', name: 'KSEF_ACCOUNT_ID', text: id },
+        ...license?.contact ? [{ type: 'plain_text', name: 'KSEF_LICENSE_EMAIL', text: license.contact }] : [],
+      ] : [],
     ]));
     await call('enable the Worker address', script + '/subdomain', json('POST', { enabled: true, previews_enabled: false }));
   } catch (reason) {
@@ -126,7 +142,10 @@ export async function provision(token: string, release: WorkerRelease, wizardOri
     const detail = reason instanceof AppError ? reason.message : 'Cloudflare returned an unexpected response.';
     throw new AppError('deployment', `${detail} Check installation ${name} in your Cloudflare dashboard before retrying.`, 502);
   }
-  return { ownerKey, endpoint: `https://${name}.${domain}.workers.dev/mcp`, version: release.version };
+  return {
+    ownerKey, endpoint: `https://${name}.${domain}.workers.dev/mcp`, version: release.version,
+    license: granted && { kind: granted.kind, expiresAt: granted.expiresAt },
+  };
 }
 
 const notFound = () => new AppError(
@@ -160,26 +179,34 @@ async function migrate(call: Call, database: string, release: WorkerRelease) {
   confirmMigration(migration.result);
 }
 
-export async function update(token: string, origin: string, release: WorkerRelease, wizardOrigin: string, fetcher: typeof fetch) {
+export async function update(token: string, origin: string, release: WorkerRelease, wizardOrigin: string, fetcher: typeof fetch, license?: UpdateLicense) {
   const match = workerOrigin.exec(origin);
   if (!match) throw notFound();
   const call = client(token, fetcher);
-  const base = await singleAccount(call);
+  const { id, base } = await singleAccount(call);
   const script = `${base}/workers/scripts/${match[1]}`;
+  let granted: Awaited<ReturnType<UpdateLicense['resolve']>> | undefined;
   try {
     const domain = subdomain.parse((await call('read the account subdomain', base + '/workers/subdomain')).result).subdomain;
     if (domain !== match[2]) throw notFound();
     const { database, namespace } = await readBindings(call, script);
+    granted = await license?.resolve(id);
     await migrate(call, `${base}/d1/database/${database}`, release);
     await call('upload the KSeF Worker', script, upload(release, [
       { type: 'd1', name: 'DB', id: database },
       { type: 'kv_namespace', name: 'OAUTH_KV', namespace_id: namespace },
       { type: 'plain_text', name: 'KSEF_WIZARD_URL', text: wizardOrigin },
+      ...granted ? [
+        { type: 'plain_text', name: 'KSEF_ACCOUNT_ID', text: id },
+        ...license?.contact ? [{ type: 'plain_text', name: 'KSEF_LICENSE_EMAIL', text: license.contact }] : [],
+      ] : [],
     ], ['secret_text']));
+
+    if (granted?.key) await call('store the license key', script + '/secrets', json('PUT', { name: 'LICENSE_KEY', text: granted.key, type: 'secret_text' }));
   } catch (reason) {
-    if (reason instanceof AppError && reason.code === 'worker_not_found') throw reason;
+    if (reason instanceof AppError && (reason.code === 'worker_not_found' || reason.code.startsWith('license_'))) throw reason;
     const detail = reason instanceof AppError ? reason.message : 'Cloudflare returned an unexpected response.';
     throw new AppError('update', `${detail} Your Worker keeps running its previous version.`, 502);
   }
-  return { version: release.version, endpoint: origin + '/mcp' };
+  return { version: release.version, endpoint: origin + '/mcp', license: granted && { kind: granted.kind, expiresAt: granted.expiresAt } };
 }

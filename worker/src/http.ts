@@ -4,6 +4,7 @@ import { translatedError } from '../../shared/errors';
 import { acceptedLanguage, isLanguage, resolveLanguage } from '../../shared/language';
 import { logo, styles } from './brand';
 import { boundedText, readInvoice } from './ksef';
+import { saveLicenseKey } from './license';
 import {
   activeConnection, checkConnection, disconnectSettings, invoiceXml, previewNotifications, saveSettings, settings, smallJSON, updateNotifications,
 } from './service';
@@ -179,6 +180,11 @@ async function ownerAPI(request: Request, env: Env, path: string) {
         const language = typeof body === 'object' && body && 'language' in body ? body.language : undefined;
         if (language !== 'auto' && !isLanguage(language)) throw new AppError('invalid_language', 'Choose a language from the list.');
         await setLanguage(env, language, client);
+        response = json(await settings(env, workerOrigin, true)); break;
+      }
+      case 'POST /api/license': {
+        const body = await smallJSON(request);
+        await saveLicenseKey(env, typeof body === 'object' && body && 'key' in body ? body.key : undefined);
         response = json(await settings(env, workerOrigin, true)); break;
       }
       case 'POST /api/notifications': {

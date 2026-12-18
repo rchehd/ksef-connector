@@ -26,9 +26,17 @@ interface Settings extends LanguageSettings {
   previewCount?: number;
   version?: string;
   update?: { version: string; url: string };
+  license?: {
+    state: 'active' | 'expiring' | 'grace' | 'blocked' | 'unchecked';
+    kind?: 'demo' | 'paid';
+    expiresAt?: string;
+    graceUntil?: string;
+    accountId: string;
+    contact?: string;
+  };
 }
 
-type Success = 'ownerLoaded' | 'credentialsSaved' | 'accessVerified' | 'languageSaved' | 'alertsPaused' | 'alertsEnabled' | 'disconnectedSuccess';
+type Success = 'ownerLoaded' | 'credentialsSaved' | 'accessVerified' | 'languageSaved' | 'alertsPaused' | 'alertsEnabled' | 'disconnectedSuccess' | 'licenseSaved';
 type Feedback = { kind: 'success'; key: Success } | { kind: 'preview'; count: number } |
   { kind: 'error'; code?: string; text?: string };
 
@@ -57,6 +65,7 @@ export function WorkerSettingsResource() {
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const owner = useRef<HTMLInputElement>(null);
+  const licenseKey = useRef<HTMLInputElement>(null);
   const app = useApp();
   const openLink = useOpenLink();
   const updateModelContext = useUpdateModelContext();
@@ -109,6 +118,7 @@ export function WorkerSettingsResource() {
       const change = contextText(success, result);
       if (change) void updateModelContext({ content: [{ type: 'text', text: change }] }).catch(() => undefined);
       if (path === '/api/language') setLanguageDraft(undefined);
+      if (path === '/api/license' && licenseKey.current) licenseKey.current.value = '';
       setFeedback(result.previewCount !== undefined ? { kind: 'preview', count: result.previewCount } :
         success ? { kind: 'success', key: success } : undefined);
       if (path === '/api/settings') {
@@ -129,6 +139,15 @@ export function WorkerSettingsResource() {
   const feedbackText = feedback?.kind === 'success' ? t[feedback.key] :
     feedback?.kind === 'preview' ? t.previewCount(feedback.count) :
       feedback?.kind === 'error' ? translatedError(language, feedback.code, feedback.text || t.settingsError) : undefined;
+  const license = state?.license;
+  const day = (value?: string) => value?.slice(0, 10) ?? '';
+  const requestLicense = () => {
+    if (!license?.contact) return;
+    const subject = encodeURIComponent('KSeF Connector license');
+    const body = encodeURIComponent(t.requestLicenseBody(license.accountId));
+
+    void openLink({ url: `mailto:${license.contact}?subject=${subject}&body=${body}` }).catch(() => setFeedback({ kind: 'error', text: t.openFailed }));
+  };
   const alertsStatus = state?.alerts ?? (state?.notificationsEnabled ? 'active' : 'paused');
   const environment = state?.environment === 'production' ? t.production : state?.environment?.toUpperCase();
 
@@ -141,6 +160,22 @@ export function WorkerSettingsResource() {
         .catch(() => setFeedback({ kind: 'error', text: t.openFailed }))}>{t.update}</button>
       <p className="small mt-2 mb-0">{t.updateHint}</p>
     </div>}
+    {license && <section className="mb-3">
+      {license.state === 'active' && <p className="text-body-secondary mb-2">{t.licenseActive(license.kind ?? 'demo', day(license.expiresAt))}</p>}
+      {license.state === 'expiring' && <div className="alert alert-warning" role="status">{t.licenseExpiring(day(license.expiresAt))}</div>}
+      {license.state === 'grace' && <div className="alert alert-warning" role="status">{t.licenseGrace(day(license.graceUntil))}</div>}
+      {license.state === 'blocked' && <div className="alert alert-danger" role="alert">{t.licenseBlocked}</div>}
+      <label className="form-label" htmlFor="license-key">{t.licenseKey}</label>
+      <div className="d-grid gap-2 d-sm-flex">
+        <input className="form-control w-auto" id="license-key" ref={licenseKey} type="text" autoComplete="off" spellCheck={false} maxLength={64} />
+        <button type="button" className="btn btn-outline-primary" disabled={pending || !origin} onClick={() => {
+          const key = licenseKey.current?.value.trim();
+
+          if (key) void send('/api/license', 'POST', JSON.stringify({ key }), 'licenseSaved');
+        }}>{t.saveLicense}</button>
+        {license.contact && <button type="button" className="btn btn-link" onClick={requestLicense}>{t.requestLicense}</button>}
+      </div>
+    </section>}
     {state?.mockMode && <p className="text-body-secondary">{t.demo}</p>}
     <p role="status" className="text-break">{state?.connected ? `${t.connected} ${environment}${state.nip ? ` · NIP ${state.nip}` : ''}` : t.disconnected}</p>
     {state?.certificateExpiry && <p className="text-body-secondary">{t.expires} {state.certificateExpiry}</p>}

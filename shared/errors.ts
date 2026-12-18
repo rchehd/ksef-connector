@@ -195,6 +195,37 @@ const translations = {
     'Ця фактура вже позначена оплаченою в даних фактури.',
     'Этот счёт уже отмечен оплаченным в данных фактуры.',
   ],
+  demo_used: [
+    'Okres próbny 30 dni dla tego konta Cloudflare został wykorzystany. Wpisz klucz licencji.',
+    'Пробний період на 30 днів для цього акаунта Cloudflare вже використано. Введіть ключ ліцензії.',
+    'Пробный период на 30 дней для этого аккаунта Cloudflare уже использован. Введите ключ лицензии.',
+  ],
+  license_required: [
+    'To konto Cloudflare nie ma aktywnej licencji KSeF Connector. Wpisz klucz licencji.',
+    'Цей акаунт Cloudflare не має активної ліцензії KSeF Connector. Введіть ключ ліцензії.',
+    'У этого аккаунта Cloudflare нет активной лицензии KSeF Connector. Введите ключ лицензии.',
+  ],
+  license_invalid: [
+    'Ten klucz licencji nie jest prawidłowy dla tego konta Cloudflare.',
+    'Цей ключ ліцензії недійсний для цього акаунта Cloudflare.',
+    'Этот ключ лицензии недействителен для этого аккаунта Cloudflare.',
+  ],
+  license_revoked: [
+    'Ten klucz licencji został unieważniony.', 'Цей ключ ліцензії відкликано.', 'Этот ключ лицензии отозван.',
+  ],
+  license_expired: [
+    'Ten klucz licencji wygasł. Wpisz nowy klucz.', 'Термін дії цього ключа ліцензії минув. Введіть новий ключ.', 'Срок действия этого ключа лицензии истёк. Введите новый ключ.',
+  ],
+  license_unavailable: [
+    'Usługa licencji jest niedostępna. Spróbuj ponownie później.',
+    'Служба ліцензій недоступна. Спробуйте пізніше.',
+    'Служба лицензий недоступна. Попробуйте позже.',
+  ],
+  license_blocked: [
+    'Licencja KSeF Connector nie jest aktywna. Wpisz klucz licencji w ustawieniach KSeF Connector.',
+    'Ліцензія KSeF Connector неактивна. Введіть ключ ліцензії в налаштуваннях KSeF Connector.',
+    'Лицензия KSeF Connector неактивна. Введите ключ лицензии в настройках KSeF Connector.',
+  ],
   internal_error: [
     'KSeF Connector nie mógł wykonać operacji.', 'KSeF Connector не зміг виконати дію.', 'KSeF Connector не смог выполнить действие.',
   ],

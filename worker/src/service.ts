@@ -3,6 +3,7 @@ import { resolveLanguage } from '../../shared/language';
 import type { Language } from '../../shared/language';
 import { boundedText, KsefClient, ksefBase, readInvoice, xmlHash } from './ksef';
 import { openIdentity } from './identity';
+import { licenseStatus, refreshLicense, requireLicense } from './license';
 import {
   activateConnection, cacheXml, deleteMark, disconnect, history, notificationsState, readCachedXml, readConnection, readCredential, readLanguage,
   readMark, readMarks, releaseDelivery, reserveDelivery, saveMark, saveCheckpoint, saveSyncFailure, setChecked, setLanguage, setNotifications, startNotifications,
@@ -19,6 +20,8 @@ const maxFormSize = 32_768;
 let activeClient: { version: string; base: string; client: KsefClient } | undefined;
 
 export async function activeConnection(env: Env) {
+  await requireLicense(env);
+
   const connection = await readConnection(env);
   if (!connection) throw new AppError('unconfigured', 'Open KSeF Connector settings and connect a credential first.', 409);
   return connection;
@@ -78,12 +81,21 @@ export function alertsStatus(state?: { enabled: number; enabled_at: string | nul
 export async function settings(env: Env, origin: string, owner = false) {
   const [connection, language, update] = await Promise.all([readConnection(env), readLanguage(env), availableUpdate(env, origin)]);
   const alerts = connection ? await notificationsState(env, connection) : null;
+
+  try {
+    await refreshLicense(env);
+  } catch {
+    console.error(JSON.stringify({ operation: 'license_refresh', code: 'refresh_failed' }));
+  }
+
+  const license = await licenseStatus(env).catch(() => undefined);
+
   return {
     connected: Boolean(connection), environment: connection?.environment, nip: owner ? connection?.nip : undefined, method: connection?.method,
     mockMode: Boolean(env.KSEF_MOCK_URL),
     certificateExpiry: connection?.certificate_expiry ?? null, lastConnectionCheck: connection?.checked_at ?? null,
     notificationsEnabled: Boolean(alerts?.enabled), alerts: alertsStatus(alerts), lastSync: alerts?.checked_at ? new Date(alerts.checked_at).toISOString() : null,
-    lastSyncError: alerts?.last_error ?? null, ...language, version, update,
+    lastSyncError: alerts?.last_error ?? null, ...language, version, update, license,
   };
 }
 
@@ -146,6 +158,7 @@ export async function saveSettings(env: Env, request: Request, clientLocale?: La
   } else {
     throw new AppError('invalid_method', 'Choose token or certificate authentication.');
   }
+  await requireLicense(env);
   await check(new KsefClient(ksefBase(env, credential), credential, env.KSEF_MOCK_URL ? env.KSEF_MOCK : undefined));
   await activateConnection(env, credential, expiry, previous?.version ?? null);
   if (clientLocale) await setLanguage(env, undefined, clientLocale);

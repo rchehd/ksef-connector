@@ -96,6 +96,10 @@ The Worker stores KSeF credentials and cached invoice XML in D1 encrypted with A
 
 Every Worker deployed by the wizard knows the wizard address (`KSEF_WIZARD_URL`). When the wizard's `/api/release` reports a newer version, the settings widget shows "Version X is available" with an **Update** button. It opens the wizard's `/update?worker=<address>` page, where the user pastes a Cloudflare API token. The wizard applies pending D1 migrations and uploads the new release to the same Worker, keeping its address, D1 and KV data and the `OWNER_KEY` and `CREDENTIAL_KEY` secrets.
 
+### License keys
+
+The first deploy starts a 30-day trial for the Cloudflare account; the setup widget and wizard page have an optional **License key** field for a paid key. Each Worker checks its key once a day through the wizard (`/api/license`), which sends only the key and the Cloudflare account ID; a Worker without its own key is checked by account ID alone. After a license ends there are 7 days of grace with a warning, then KSeF calls stop while settings stay available. Enter a new key in the **License** section of the settings widget, or on the update page. The wizard needs the `keledones-license` Worker deployed in the same Cloudflare account (the `LICENSES` service binding); set the optional repository variable `KSEF_LICENSE_EMAIL` to show a **Request a license** button in the settings widget.
+
 ## License
 
 Free for personal, noncommercial use. Use by or for a business or other organization needs a paid commercial license. See the [license terms](LICENSE.md).

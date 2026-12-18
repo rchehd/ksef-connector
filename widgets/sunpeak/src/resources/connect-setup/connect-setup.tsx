@@ -21,6 +21,7 @@ interface Links {
 interface Deployment {
   endpoint: string;
   ownerKey: string;
+  license?: { kind: string; expiresAt: string };
 }
 
 function TokenGuide({ t }: { t: Copy }) {
@@ -30,8 +31,10 @@ function TokenGuide({ t }: { t: Copy }) {
   </details>;
 }
 
-function deployedContext(endpoint: string) {
-  return `KSeF Connector Worker deployed. MCP address: ${endpoint}. Next the user adds it as a custom connector (OAuth) using the instructions shown in the widget and signs in with the owner access code on the Worker's sign-in page. Do not deploy again and do not ask for the owner access code.`;
+function deployedContext(endpoint: string, license?: Deployment['license']) {
+  const note = license ? ` License: ${license.kind} until ${license.expiresAt.slice(0, 10)}.` : '';
+
+  return `KSeF Connector Worker deployed.${note} MCP address: ${endpoint}. Next the user adds it as a custom connector (OAuth) using the instructions shown in the widget and signs in with the owner access code on the Worker's sign-in page. Do not deploy again and do not ask for the owner access code.`;
 }
 
 function execCopy() {
@@ -102,6 +105,7 @@ export function ConnectSetupResource() {
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>();
   const token = useRef<HTMLInputElement>(null);
+  const licenseKey = useRef<HTMLInputElement>(null);
   const open = useOpenLink();
   const updateModelContext = useUpdateModelContext();
   const theme = useTheme();
@@ -118,18 +122,22 @@ export function ConnectSetupResource() {
     if (!origin || pending || !token.current?.reportValidity() || !value) return;
     setPending(true);
     setFeedback(undefined);
+    const entered = licenseKey.current?.value.trim();
     try {
       const reply = await fetch(new URL('/api/deploy', origin), {
-        method: 'POST', headers: { Authorization: `Bearer ${value}` },
+        method: 'POST', headers: { Authorization: `Bearer ${value}`, ...entered ? { 'X-License-Key': entered } : {} },
         credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', cache: 'no-store',
       });
       const result = await reply.json() as Partial<Deployment> & { error?: string; message?: string };
       if (!reply.ok || !result.endpoint || !result.ownerKey) {
         setFeedback({ kind: 'error', code: result.error, text: result.message });
+
+        if (result.error === 'demo_used' || result.error?.startsWith('license_')) licenseKey.current?.focus();
+
         return;
       }
-      setDeployment({ endpoint: result.endpoint, ownerKey: result.ownerKey });
-      void updateModelContext({ content: [{ type: 'text', text: deployedContext(result.endpoint) }] }).catch(() => undefined);
+      setDeployment({ endpoint: result.endpoint, ownerKey: result.ownerKey, license: result.license });
+      void updateModelContext({ content: [{ type: 'text', text: deployedContext(result.endpoint, result.license) }] }).catch(() => undefined);
       if (token.current) token.current.value = '';
     } catch {
       setFeedback({ kind: 'error' });
@@ -164,11 +172,16 @@ export function ConnectSetupResource() {
           <label className="form-label" htmlFor="cloudflare-token">{t.cloudflareToken}</label>
           <input className="form-control mb-3" id="cloudflare-token" ref={token} type="password" autoComplete="off"
             spellCheck={false} minLength={32} maxLength={128} required />
+          <label className="form-label" htmlFor="license-key">{t.licenseKey}</label>
+          <input className="form-control" id="license-key" ref={licenseKey} type="text" autoComplete="off"
+            spellCheck={false} maxLength={64} />
+          <div className="form-text mb-3">{t.licenseKeyHint}</div>
           <button type="submit" className="btn btn-primary">{t.deploy}</button>
         </fieldset>
       </form>
     </> : <>
       <p className="text-success fw-semibold">{t.deployed}</p>
+      {deployment.license && <p className="text-body-secondary">{t.licenseActive(deployment.license.kind, deployment.license.expiresAt.slice(0, 10))}</p>}
       <p className="text-body-secondary">{t.saveValues}</p>
       <CopyField id="connector-address" label={t.connectorAddress} value={deployment.endpoint} t={t} onCopy={field => void copy(field)} />
       <CopyField id="owner-code" label={t.ownerCode} value={deployment.ownerKey} t={t} onCopy={field => void copy(field)} />
