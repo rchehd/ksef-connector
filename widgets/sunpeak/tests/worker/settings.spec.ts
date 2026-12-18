@@ -73,10 +73,8 @@ test('submits mock credentials directly to the Worker and preserves a working se
   await app.getByRole('button', { name: 'Verify and save' }).click();
   await expect(app.getByText('Choose a valid KSeF authentication certificate (.crt).')).toBeVisible();
   await expect(app.getByText(`Connected to DEMO · NIP ${nip}`)).toBeVisible();
-  await app.getByRole('button', { name: 'Enable alerts' }).click();
-  await expect(app.getByRole('status').filter({ hasText: /^Alerts enabled$/ })).toBeVisible();
-  await app.getByRole('button', { name: 'Preview alert check' }).click();
-  await expect(app.getByText('Preview found 0 new incoming invoices.')).toBeVisible();
+  await expect(app.getByText('Alerts start automatically at the first scheduled check in Dot or Claude.')).toBeVisible();
+  await expect(app.getByRole('button', { name: 'Preview alert check' })).toHaveCount(0);
   expect(calls).toEqual([origin + '/api/settings', origin + '/api/settings']);
   await expect.poll(() => certificatePosts).toEqual([{ url: origin + '/api/settings', matches: true }]);
   expect(bridgeMessages).toBeGreaterThan(0);

@@ -29,3 +29,9 @@
 }
 .btn-link { --bs-btn-focus-shadow-rgb: 217, 154, 67; }
 .form-control:focus, .form-select:focus { border-color: #d99a43; box-shadow: 0 0 0 .25rem rgba(217, 154, 67, .3); }
+
+.k-title { font-size: 1.25rem; font-weight: 500; line-height: 1.2; }
+@media (min-width: 576px) { .k-title { font-size: 1.5rem; } }
+.k-idle, .k-busy { transition: opacity .15s ease; }
+.k-busy { opacity: .5; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .k-idle, .k-busy { transition: none; } }

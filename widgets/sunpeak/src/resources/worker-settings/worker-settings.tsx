@@ -20,6 +20,7 @@ interface Settings extends LanguageSettings {
   certificateExpiry?: string | null;
   lastConnectionCheck?: string | null;
   notificationsEnabled?: boolean;
+  alerts?: 'waiting' | 'active' | 'paused';
   lastSync?: string | null;
   lastSyncError?: string | null;
   previewCount?: number;
@@ -78,6 +79,10 @@ export function WorkerSettingsResource() {
     return () => app.removeEventListener('toolresult', read);
   }, [app]);
 
+  useEffect(() => {
+    if (session) void send('/api/settings', 'GET');
+  }, [session]);
+
   async function send(path: string, method: 'GET' | 'POST' | 'DELETE', body?: FormData | string, success?: Success) {
     if (!origin || pending || (!session && !owner.current?.reportValidity())) return;
     setPending(true);
@@ -124,10 +129,11 @@ export function WorkerSettingsResource() {
   const feedbackText = feedback?.kind === 'success' ? t[feedback.key] :
     feedback?.kind === 'preview' ? t.previewCount(feedback.count) :
       feedback?.kind === 'error' ? translatedError(language, feedback.code, feedback.text || t.settingsError) : undefined;
+  const alertsStatus = state?.alerts ?? (state?.notificationsEnabled ? 'active' : 'paused');
   const environment = state?.environment === 'production' ? t.production : state?.environment?.toUpperCase();
 
   return <main lang={language} className="p-3 p-sm-4 bg-body text-body" data-bs-theme={theme}>
-    <h1 className="h4">{t.settings}</h1>
+    <h1 className="k-title">{t.settings}</h1>
     {state?.version && <p className="text-body-secondary">{t.version} {state.version}</p>}
     {state?.update && <div className="alert alert-info" role="status">
       <p className="mb-2">{t.updateAvailable(state.update.version)}</p>
@@ -136,18 +142,18 @@ export function WorkerSettingsResource() {
       <p className="small mt-2 mb-0">{t.updateHint}</p>
     </div>}
     {state?.mockMode && <p className="text-body-secondary">{t.demo}</p>}
-    <p role="status">{state?.connected ? `${t.connected} ${environment}${state.nip ? ` · NIP ${state.nip}` : ''}` : t.disconnected}</p>
+    <p role="status" className="text-break">{state?.connected ? `${t.connected} ${environment}${state.nip ? ` · NIP ${state.nip}` : ''}` : t.disconnected}</p>
     {state?.certificateExpiry && <p className="text-body-secondary">{t.expires} {state.certificateExpiry}</p>}
     {state?.lastConnectionCheck && <p className="text-body-secondary">{t.checked} {new Date(state.lastConnectionCheck).toLocaleString(language)}</p>}
     {!session && <div className="mb-3">
       <label className="form-label" htmlFor="owner-access">{t.ownerCode}</label>
       <input className="form-control" id="owner-access" ref={owner} type="password" autoComplete="off" minLength={32} maxLength={256} required />
     </div>}
-    {state?.connected && !state.nip && <button className="btn btn-link px-0 mb-3" type="button" disabled={pending}
+    {!session && state?.connected && !state.nip && <button className="btn btn-link px-0 mb-3" type="button" disabled={pending}
       onClick={() => void send('/api/settings', 'GET', undefined, 'ownerLoaded')}>{t.loadCompany}</button>}
     <div className="mb-3">
       <label className="form-label" htmlFor="ksef-language">{t.language}</label>
-      <div className="d-flex flex-wrap gap-2">
+      <div className="d-grid gap-2 d-sm-flex">
         <select className="form-select w-auto" id="ksef-language" disabled={pending || !origin} value={selectedLanguage} onChange={event => {
           const value = event.currentTarget.value;
           if (value === 'auto' || isLanguage(value)) setLanguageDraft(value);
@@ -201,7 +207,7 @@ export function WorkerSettingsResource() {
             <input className="form-control" id="worker-password" name="password" type="password" maxLength={1024} required />
           </div>
         </>}
-        <div className="d-flex flex-wrap gap-2">
+        <div className="d-grid gap-2 d-sm-flex">
           <button type="button" className="btn btn-primary" onClick={save}>{t.verifySave}</button>
           {state?.connected && <button type="button" className="btn btn-outline-secondary"
             onClick={() => void send('/api/check', 'POST', undefined, 'accessVerified')}>{t.checkSaved}</button>}
@@ -211,15 +217,15 @@ export function WorkerSettingsResource() {
     {state?.connected && <section className="border-top mt-4 pt-3">
       <h2 className="h5">{t.alerts}</h2>
       <p className="text-body-secondary">{t.schedule}</p>
-      <p>{state.notificationsEnabled ? t.alertsEnabled : t.alertsPaused}
-        {state.lastSync ? ` · ${t.lastCheck} ${new Date(state.lastSync).toLocaleString(language)}` : ''}</p>
+      <p>{alertsStatus === 'waiting' ? t.alertsWaiting : alertsStatus === 'active' ? t.alertsOn : t.alertsPaused}
+        {alertsStatus !== 'waiting' && state.lastSync ? ` · ${t.lastCheck} ${new Date(state.lastSync).toLocaleString(language)}` : ''}</p>
       {state.lastSyncError && <p className="text-danger">{t.syncError} {translatedError(language, state.lastSyncError, state.lastSyncError)}</p>}
-      <div className="d-flex flex-wrap gap-2">
-        <button type="button" className="btn btn-outline-primary" disabled={pending} onClick={() => void send(
-          '/api/notifications', 'POST', JSON.stringify({ enabled: !state.notificationsEnabled }),
-          state.notificationsEnabled ? 'alertsPaused' : 'alertsEnabled',
-        )}>{state.notificationsEnabled ? t.pauseAlerts : t.enableAlerts}</button>
-        {state.notificationsEnabled && <button type="button" className="btn btn-outline-secondary" disabled={pending}
+      <div className="d-grid gap-2 d-sm-flex">
+        {alertsStatus === 'active' && <button type="button" className="btn btn-outline-primary" disabled={pending}
+          onClick={() => void send('/api/notifications', 'POST', JSON.stringify({ enabled: false }), 'alertsPaused')}>{t.pauseAlerts}</button>}
+        {alertsStatus === 'paused' && <button type="button" className="btn btn-outline-primary" disabled={pending}
+          onClick={() => void send('/api/notifications', 'POST', JSON.stringify({ enabled: true }), 'alertsEnabled')}>{t.resumeAlerts}</button>}
+        {alertsStatus === 'active' && <button type="button" className="btn btn-outline-secondary" disabled={pending}
           onClick={() => void send('/api/notifications/check', 'POST')}>{t.previewCheck}</button>}
         {!confirmDisconnect ? <button type="button" className="btn btn-outline-danger" disabled={pending}
           onClick={() => setConfirmDisconnect(true)}>{t.disconnect}</button> : <>

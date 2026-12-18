@@ -5,7 +5,7 @@ import { boundedText, KsefClient, ksefBase, readInvoice, xmlHash } from './ksef'
 import { openIdentity } from './identity';
 import {
   activateConnection, disconnect, history, notificationsState, readConnection, readCredential, readLanguage, releaseDelivery,
-  reserveDelivery, saveCheckpoint, saveSyncFailure, setChecked, setLanguage, setNotifications,
+  reserveDelivery, saveCheckpoint, saveSyncFailure, setChecked, setLanguage, setNotifications, startNotifications,
 } from './store';
 import type { Connection } from './store';
 import { AppError, dateOnly, ksefReference } from './types';
@@ -47,6 +47,12 @@ export async function checkConnection(env: Env) {
   return { connected: true, environment: connection.environment };
 }
 
+export function alertsStatus(state?: { enabled: number; enabled_at: string | null } | null): 'waiting' | 'active' | 'paused' {
+  if (state?.enabled) return 'active';
+
+  return state?.enabled_at ? 'paused' : 'waiting';
+}
+
 export async function settings(env: Env, origin: string, owner = false) {
   const [connection, language, update] = await Promise.all([readConnection(env), readLanguage(env), availableUpdate(env, origin)]);
   const alerts = connection ? await notificationsState(env, connection) : null;
@@ -54,7 +60,7 @@ export async function settings(env: Env, origin: string, owner = false) {
     connected: Boolean(connection), environment: connection?.environment, nip: owner ? connection?.nip : undefined, method: connection?.method,
     mockMode: Boolean(env.KSEF_MOCK_URL),
     certificateExpiry: connection?.certificate_expiry ?? null, lastConnectionCheck: connection?.checked_at ?? null,
-    notificationsEnabled: Boolean(alerts?.enabled), lastSync: alerts?.checked_at ? new Date(alerts.checked_at).toISOString() : null,
+    notificationsEnabled: Boolean(alerts?.enabled), alerts: alertsStatus(alerts), lastSync: alerts?.checked_at ? new Date(alerts.checked_at).toISOString() : null,
     lastSyncError: alerts?.last_error ?? null, ...language, version, update,
   };
 }
@@ -212,7 +218,16 @@ export async function pollIncoming(env: Env, origin: string, clientLocale?: Lang
   const current = await notificationsState(env, connection);
   let summaries = new Map<string, InvoiceMeta>();
   const now = Date.now();
-  if (!current?.enabled || !current.enabled_at || !current.checkpoint) return { invoices: [] };
+  const status = alertsStatus(current);
+
+  if (status === 'waiting') {
+    await startNotifications(env, connection);
+
+    return { invoices: [], started: true };
+  }
+
+  if (status === 'paused' || !current?.enabled_at || !current.checkpoint) return { invoices: [], paused: true };
+
   if (now - (current.checked_at ?? 0) >= syncInterval && Date.parse(current.checkpoint) < now) {
     try {
       const end = new Date(Math.min(now, Date.parse(current.checkpoint) + syncWindow)).toISOString();

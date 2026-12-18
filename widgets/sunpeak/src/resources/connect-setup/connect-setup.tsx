@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useOpenLink, useTheme, useToolData, type ResourceConfig } from 'sunpeak';
+import { detectHost, useOpenLink, useTheme, useToolData, useUpdateModelContext, type ResourceConfig } from 'sunpeak';
 import { translatedError } from '../../../../../shared/errors';
 import { useLanguage } from '../../copy';
 import type { Copy } from '../../copy';
@@ -30,18 +30,8 @@ function TokenGuide({ t }: { t: Copy }) {
   </details>;
 }
 
-function ConnectorGuide({ t }: { t: Copy }) {
-  const sections = [[t.guideChatgpt, connectorGuide.chatgpt], [t.guideClaude, connectorGuide.claude]] as const;
-
-  if (sections.every(([, shots]) => !shots.length)) return null;
-
-  return <details className="mt-2">
-    <summary className="link-primary">{t.showHow}</summary>
-    {sections.map(([title, shots]) => shots.length > 0 && <section key={title}>
-      <h3 className="h6 mt-3 mb-0">{title}</h3>
-      <GuideView shots={shots} t={t} />
-    </section>)}
-  </details>;
+function deployedContext(endpoint: string) {
+  return `KSeF Connector Worker deployed. MCP address: ${endpoint}. Next the user adds it as a custom connector (OAuth) using the instructions shown in the widget and signs in with the owner access code on the Worker's sign-in page. Do not deploy again and do not ask for the owner access code.`;
 }
 
 function execCopy() {
@@ -61,12 +51,49 @@ function CopyField({ id, label, value, t, onCopy }: {
 
   return <div className="mb-3">
     <label className="form-label" htmlFor={id}>{label}</label>
-    <div className="input-group">
-      <input className="form-control font-monospace" id={id} ref={field} readOnly value={value} autoComplete="off"
+    <div className="input-group flex-nowrap">
+      <input className="form-control font-monospace text-truncate" id={id} ref={field} readOnly value={value} autoComplete="off"
         onFocus={event => event.currentTarget.select()} onClick={event => event.currentTarget.select()} />
       <button className="btn btn-outline-secondary" type="button" onClick={() => onCopy(field.current)}>{t.copy}</button>
     </div>
   </div>;
+}
+
+type OnCopy = (field: HTMLInputElement | null) => void;
+
+function ConnectorGuide({ t, endpoint, onCopy }: { t: Copy; endpoint: string; onCopy: OnCopy }) {
+  const host = detectHost();
+  const sections = [
+    host !== 'claude' && { title: t.guideChatgpt, shots: connectorGuide.chatgpt, id: 'chatgpt' },
+    host !== 'chatgpt' && { title: t.guideClaude, shots: connectorGuide.claude, id: 'claude' },
+  ].filter(section => !!section);
+
+  return <>
+    <ul className="list-unstyled mt-2 mb-2">
+      <li className="mb-2">{t.fieldName}: <strong>KSeF Connector</strong></li>
+      <li><CopyField id="guide-endpoint" label={t.fieldUrl} value={endpoint} t={t} onCopy={onCopy} /></li>
+      {host !== 'claude' && <li className="mb-2">{t.fieldAuth}: <strong>OAuth</strong></li>}
+      {host !== 'claude' && <li className="mb-2">{t.chatgptConfirm}</li>}
+      {host !== 'chatgpt' && <li className="mb-2">{t.claudeFinish}</li>}
+    </ul>
+    <p className="form-text">{t.ownerCodeNote}</p>
+    {sections.map(({ title, shots, id }) => shots.length > 0 && <section key={id}>
+      {sections.length > 1 && <h3 className="h6 mt-3 mb-0">{title}</h3>}
+      <GuideView shots={shots} t={t} />
+    </section>)}
+  </>;
+}
+
+function ComputerGuide({ t, endpoint, onCopy }: { t: Copy; endpoint: string; onCopy: OnCopy }) {
+  return <details className="mt-3">
+    <summary className="link-primary">{t.computerTitle}</summary>
+    <div className="mt-2">
+      <CopyField id="codex-command" label={t.codexCommand} value={`codex mcp add ksef --url ${endpoint}`} t={t} onCopy={onCopy} />
+      <CopyField id="claude-code-command" label={t.claudeCodeCommand}
+        value={`claude mcp add --transport http ksef ${endpoint}`} t={t} onCopy={onCopy} />
+      <p className="form-text">{t.claudeCodeAuth}</p>
+    </div>
+  </details>;
 }
 
 export function ConnectSetupResource() {
@@ -76,6 +103,7 @@ export function ConnectSetupResource() {
   const [feedback, setFeedback] = useState<Feedback>();
   const token = useRef<HTMLInputElement>(null);
   const open = useOpenLink();
+  const updateModelContext = useUpdateModelContext();
   const theme = useTheme();
   const { language, copy: t } = useLanguage(undefined);
   const origin = document.querySelector<HTMLMetaElement>('meta[name="ksef-worker-origin"]')?.content;
@@ -101,6 +129,7 @@ export function ConnectSetupResource() {
         return;
       }
       setDeployment({ endpoint: result.endpoint, ownerKey: result.ownerKey });
+      void updateModelContext({ content: [{ type: 'text', text: deployedContext(result.endpoint) }] }).catch(() => undefined);
       if (token.current) token.current.value = '';
     } catch {
       setFeedback({ kind: 'error' });
@@ -122,7 +151,7 @@ export function ConnectSetupResource() {
     feedback?.kind === 'error' ? translatedError(language, feedback.code, feedback.text || t.setupError) : undefined;
 
   return <main lang={language} className="p-3 p-sm-4 bg-body text-body" data-bs-theme={theme}>
-    <h1 className="h4">{t.setup}</h1>
+    <h1 className="k-title">{t.setup}</h1>
     {!deployment ? <>
       <p className="text-body-secondary">{t.setupIntro}</p>
       <ol className="ps-3">
@@ -146,7 +175,10 @@ export function ConnectSetupResource() {
       <h2 className="h5 mt-4">{t.nextSteps}</h2>
       <ol className="ps-3 mb-0">
         <li className="mb-2">{link(output?.tokensURL, t.deleteToken)}<div className="form-text">{t.deleteTokenHint}</div></li>
-        <li className="mb-2">{t.addConnector}<ConnectorGuide t={t} /></li>
+        <li className="mb-2">{t.addConnector}
+          <ConnectorGuide t={t} endpoint={deployment.endpoint} onCopy={field => void copy(field)} />
+          <ComputerGuide t={t} endpoint={deployment.endpoint} onCopy={field => void copy(field)} />
+        </li>
         <li className="mb-2">{t.signIn}</li>
         <li className="mb-2">{t.openSettingsStep}</li>
       </ol>
