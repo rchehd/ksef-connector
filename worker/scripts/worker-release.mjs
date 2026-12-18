@@ -15,7 +15,12 @@ try {
   const config = JSON.parse(readFileSync(join(root, 'wrangler.jsonc'), 'utf8'));
   const wizard = process.env.KSEF_WIZARD_ORIGIN?.trim();
   if (wizard && !/^https:\/\/[a-z0-9.-]+$/.test(wizard)) throw new Error('KSEF_WIZARD_ORIGIN must be an https origin without a path.');
-  const define = wizard ? ['--define', `KSEF_WIZARD_ORIGIN:${JSON.stringify(wizard)}`] : [];
+  const licenseKey = process.env.KSEF_LICENSE_PUBLIC_KEY?.trim();
+  if (licenseKey && !/^[A-Za-z0-9+/]{59}=$/.test(licenseKey)) throw new Error('KSEF_LICENSE_PUBLIC_KEY must be the base64 Ed25519 public key.');
+  const define = [
+    ...(wizard ? ['--define', `KSEF_WIZARD_ORIGIN:${JSON.stringify(wizard)}`] : []),
+    ...(licenseKey ? ['--define', `KSEF_LICENSE_PUBLIC_KEY:${JSON.stringify(licenseKey)}`] : []),
+  ];
   execFileSync(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'deploy', '--dry-run', '--outdir', out, ...define], {
     cwd: root, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' }, stdio: 'inherit',
   });
