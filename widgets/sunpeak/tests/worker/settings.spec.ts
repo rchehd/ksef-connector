@@ -124,7 +124,7 @@ test('follows the host locale and applies the saved language in a separate invoi
     ksef_number: '1234567890-20261217-ABCDEF789013-92',
   }, { locale: 'en-US' })).app();
   await expect(invoice.getByText('Позиции фактуры', { exact: true })).toBeVisible();
-  await expect(invoice.getByText('Mock Printer Toner', { exact: true })).toBeVisible();
+  await expect(invoice.getByRole('cell', { name: 'Mock Printer Toner', exact: true })).toBeVisible();
 
   const reopened = (await inspector.renderTool('ksef_open_setup', {}, { locale: 'uk-UA' })).app();
   await expect(reopened.getByLabel('Язык')).toHaveValue('ru');
