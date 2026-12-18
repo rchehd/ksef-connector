@@ -87,7 +87,7 @@ test('opens the actual mock invoice as a widget with line items and XML action',
   const app = result.app();
   await expect(app.getByRole('heading', { name: 'WORKER-MOCK/001' })).toBeVisible();
   await expect(app.getByText('247.80 PLN', { exact: true })).toBeVisible();
-  await expect(app.getByText('Mock Printer Toner', { exact: true })).toBeVisible();
+  await expect(app.getByRole('cell', { name: 'Mock Printer Toner', exact: true })).toBeVisible();
   await expect(app.getByRole('button', { name: 'Download original XML' })).toBeVisible();
 });
 
