@@ -1,9 +1,31 @@
 # KSeF Connector License
 
-The original KSeF Connector software is licensed under the [PolyForm Internal Use License 1.0.0](https://polyformproject.org/licenses/internal-use/1.0.0).
+Copyright © 2026 Roman Chekhaniuk.
 
-Your own personal, noncommercial use is also a permitted purpose under the same terms. Both personal use and use for your organization's internal operations are royalty-free.
+These terms apply to KSeF Connector versions released after 0.1.0. Version 0.1.0 stays under the terms it was published with.
 
-Selling or redistributing copies, or providing the connector as a hosted or managed service to third parties, requires separate permission from the copyright holder.
+## Personal use
+
+You may install, run and deploy the software for your own personal, noncommercial purposes, free of charge.
+
+Personal use does not include use by or for a business, including a sole proprietorship, an accounting office and its clients, or any other organization.
+
+## Commercial use
+
+Any other use, including use by or for any business or organization, requires a paid commercial license from the copyright holder. Ask for one through [github.com/rchehd](https://github.com/rchehd).
+
+## Restrictions
+
+Without written permission from the copyright holder, you may not sell, sublicense or redistribute the software or modified versions of it, or provide it to others as a hosted or managed service.
+
+## Termination
+
+Your license ends automatically if you break these terms.
+
+## No warranty
+
+The software is provided "as is", without warranty of any kind. To the extent the law allows, the copyright holder is not liable for any damages arising from its use.
+
+## Third-party components
 
 Third-party components are subject to their own licenses.

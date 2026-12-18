@@ -81,4 +81,4 @@ CI checks the bundle and publishes it on a matching `v<version>` tag. Resource p
 
 ## License
 
-Free for personal use and internal business use. See [license terms](LICENSE.md) for distribution and hosted service restrictions.
+Free for personal, noncommercial use. Use by or for a business or other organization needs a paid commercial license. See the [license terms](LICENSE.md).
