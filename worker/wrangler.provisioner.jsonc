@@ -3,6 +3,7 @@
   "name": "ksef-deployment-wizard",
   "main": "src/provision/index.ts",
   "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["fetch_redirect_error"],
   "workers_dev": true,
   "rules": [{ "type": "Text", "globs": ["**/*.html"], "fallthrough": true }],
   "preview_urls": false,
