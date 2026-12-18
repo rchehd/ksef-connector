@@ -31,7 +31,7 @@ interface Settings extends LanguageSettings {
     kind?: 'demo' | 'paid';
     expiresAt?: string;
     graceUntil?: string;
-    accountId: string;
+    accountId?: string;
     contact?: string;
   };
 }
@@ -144,7 +144,7 @@ export function WorkerSettingsResource() {
   const requestLicense = () => {
     if (!license?.contact) return;
     const subject = encodeURIComponent('KSeF Connector license');
-    const body = encodeURIComponent(t.requestLicenseBody(license.accountId));
+    const body = encodeURIComponent(t.requestLicenseBody(license.accountId ?? ''));
 
     void openLink({ url: `mailto:${license.contact}?subject=${subject}&body=${body}` }).catch(() => setFeedback({ kind: 'error', text: t.openFailed }));
   };

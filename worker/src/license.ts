@@ -3,6 +3,7 @@ import { accountPattern, licenseKeyPattern } from './license-types';
 import { AppError } from './types';
 import type { Env } from './types';
 import { openText, sealText } from './vault';
+import { wizardOrigin } from './wizard';
 
 const day = 86_400_000;
 const grace = 7 * day;
@@ -28,12 +29,13 @@ export interface LicenseStatus {
   expiresAt?: string;
   graceUntil?: string;
   reason?: string;
-  accountId: string;
+  accountId?: string;
   contact?: string;
 }
 
-export const licensingEnabled = (env: Env) =>
-  !env.KSEF_MOCK_URL && !!env.KSEF_WIZARD_URL && accountPattern.test(env.KSEF_ACCOUNT_ID ?? '');
+export const licensingEnabled = (env: Env) => !env.KSEF_MOCK_URL;
+
+const configured = (env: Env) => !!wizardOrigin(env) && accountPattern.test(env.KSEF_ACCOUNT_ID ?? '');
 
 const readRow = (env: Env) => env.DB.prepare('SELECT * FROM license_state WHERE slot = 1').first<Row>();
 
@@ -51,7 +53,7 @@ function currentKey(env: Env, row: Row | null) {
 
 async function query(env: Env, key?: string) {
   try {
-    const response = await fetch(`${new URL(env.KSEF_WIZARD_URL!).origin}/api/license`, {
+    const response = await fetch(`${wizardOrigin(env)}/api/license`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(key ? { key, account: env.KSEF_ACCOUNT_ID } : { account: env.KSEF_ACCOUNT_ID }),
@@ -79,7 +81,7 @@ async function store(env: Env, result: z.infer<typeof checkSchema>, sealedKey?: 
 }
 
 export async function refreshLicense(env: Env, force = false) {
-  if (!licensingEnabled(env)) return undefined;
+  if (!licensingEnabled(env) || !configured(env)) return undefined;
 
   const row = await readRow(env);
 
@@ -93,7 +95,9 @@ export async function refreshLicense(env: Env, force = false) {
 }
 
 function statusOf(env: Env, row: Row | null): LicenseStatus {
-  const base = { accountId: env.KSEF_ACCOUNT_ID!, contact: env.KSEF_LICENSE_EMAIL || undefined };
+  const base = { accountId: env.KSEF_ACCOUNT_ID, contact: env.KSEF_LICENSE_EMAIL || undefined };
+
+  if (!configured(env)) return { state: 'blocked', reason: 'misconfigured', ...base };
 
   if (!row?.checked_at) return { state: 'unchecked', ...base };
 
@@ -145,7 +149,9 @@ export async function saveLicenseKey(env: Env, value: unknown) {
 
   if (!licenseKeyPattern.test(key)) throw new AppError('license_invalid', 'Enter a valid license key.', 400);
 
-  if (!licensingEnabled(env)) throw new AppError('license_unavailable', 'The license service is unavailable. Try again later.', 503);
+  if (!licensingEnabled(env) || !configured(env)) {
+    throw new AppError('license_unavailable', 'The license service is unavailable. Try again later.', 503);
+  }
 
   const result = await query(env, key);
 

@@ -39,7 +39,16 @@ jobs:
       - run: npx playwright install --with-deps --only-shell chromium
         working-directory: widgets/sunpeak
       - run: npm --prefix worker run test:widgets
-      - run: npm --prefix worker run package:worker
+      - name: Package the Worker with the pinned wizard address
+        env:
+          KSEF_WIZARD_ORIGIN: ${{ vars.KSEF_WIZARD_URL }}
+          RELEASE_BUILD: ${{ startsWith(github.ref, 'refs/tags/worker-v') }}
+        run: |
+          if [ "$RELEASE_BUILD" = true ] && [ -z "$KSEF_WIZARD_ORIGIN" ]; then
+            echo "::error::Set the KSEF_WIZARD_URL repository variable to the wizard's https origin."
+            exit 1
+          fi
+          npm --prefix worker run package:worker
       - run: npm --prefix worker run verify:provisioner
       - uses: actions/upload-artifact@v7
         if: startsWith(github.ref, 'refs/tags/worker-v')
