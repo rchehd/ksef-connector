@@ -118,7 +118,8 @@ function widgetOrigin(request: Request, origin: string) {
   if (origin === 'null' || origin === new URL(request.url).origin) return true;
   try {
     const url = new URL(origin);
-    return url.origin === origin && ((url.protocol === 'https:' && url.hostname.endsWith('.oaiusercontent.com')) ||
+    const sandbox = url.hostname.endsWith('.oaiusercontent.com') || /^[0-9a-f]{32}\.claudemcpcontent\.com$/.test(url.hostname);
+    return url.origin === origin && ((url.protocol === 'https:' && sandbox) ||
       (new URL(request.url).protocol === 'http:' && url.protocol === 'http:' &&
         ['127.0.0.1', 'localhost'].includes(url.hostname)));
   } catch { return false; }

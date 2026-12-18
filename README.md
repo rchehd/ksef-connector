@@ -23,14 +23,41 @@ The tests use local D1 and a fictional KSeF server. `verify:bundle` builds the w
 
 Run `npm --prefix worker run preview:widgets` to open a local Sunpeak preview with fictional invoices and language settings. The command prints the preview URLs and the mock owner access code. The [simulation fixtures](widgets/sunpeak/tests/simulations) are source files for development and are excluded from the Worker release bundle.
 
-## Build the Codex plugin
+## Install the plugin
+
+The plugin is published in the [Keledones Accounting](https://github.com/rchehd/keledones-accounting) marketplace. Deploy a Worker first (see [Connect a Worker](#connect-a-worker)) and keep its MCP address.
+
+In Claude Code, add the marketplace and install the plugin. Claude Code asks for the Worker MCP address (`worker_url`) and connects the `ksef` server to it. You can change the address later in `/config`.
+
+```
+/plugin marketplace add rchehd/keledones-accounting
+/plugin install ksef-cloud@keledones-accounting
+```
+
+Codex does not support a per-user address in plugin MCP config, so the plugin brings the `connect-worker` skill instead. Install the plugin from `/plugins`, then add the Worker and sign in:
+
+```sh
+codex plugin marketplace add rchehd/keledones-accounting
+codex mcp add ksef --url https://your-worker.example/mcp
+codex mcp login ksef
+```
+
+The published package lives in `plugins/ksef-cloud/`. Check it with `npm --prefix worker run lint:plugin-source` and `claude plugin validate --strict plugins/ksef-cloud`.
+
+## Build a Codex plugin for one Worker
 
 ```sh
 npm --prefix worker run build:plugin
 npm --prefix worker run lint:plugin
 ```
 
-The package is in `worker/plugin-dist/ksef-cloud/`. The default endpoint is the loopback mock. For a deployed Worker, pass its HTTPS endpoint with `npm --prefix worker run build:plugin -- https://your-worker.example/mcp`. The linter checks the generated files against the [Agent Plugins schemas](https://agent-plugins.org/schemas) and enforces the KSeF endpoint rules.
+The package is in `worker/plugin-dist/ksef-cloud/`, with the Worker address fixed in its `mcp.json`. The default endpoint is the loopback mock. For a deployed Worker, pass its HTTPS endpoint with `npm --prefix worker run build:plugin -- https://your-worker.example/mcp`. The linter checks the generated files against the [Agent Plugins schemas](https://agent-plugins.org/schemas) and enforces the KSeF endpoint rules.
+
+## Release
+
+Bump the version in `worker/package.json`, `plugins/ksef-cloud/plugin.json` and `plugins/ksef-cloud/.claude-plugin/plugin.json`, then push a `v<version>` tag. CI checks the Worker and the plugin package, publishes the Worker bundle as a GitHub release, and opens a pull request in the marketplace that pins the tag and commit. Merging that pull request publishes the marketplace release `ksef-cloud-v<version>`.
+
+The marketplace pull request needs the `MARKETPLACE_TOKEN` repository secret: a fine-grained token for `rchehd/keledones-accounting` with read and write access to contents and pull requests.
 
 ## Connect a Worker
 

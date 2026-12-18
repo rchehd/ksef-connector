@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ksef": {
+      "type": "http",
+      "url": "${user_config.worker_url}"
+    }
+  }
+}
