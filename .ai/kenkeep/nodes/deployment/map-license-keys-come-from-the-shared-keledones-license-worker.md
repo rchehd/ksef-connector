@@ -3,7 +3,7 @@ type: map
 title: License keys come from the shared keledones-license Worker
 description: >-
   Wizard checks or issues keys through the LICENSES service binding; client
-  Workers check daily through the wizard and block KSeF after grace
+  Workers check daily through a pinned wizard address and block KSeF after grace
 tags:
   - licensing
   - deployment
@@ -23,7 +23,9 @@ License keys live in the separate private repo `rchehd/keledones-license`: one W
 
 The deployment wizard reaches it through the `LICENSES` service binding in `worker/wrangler.provisioner.jsonc` (logic in `worker/src/provision/license.ts`). Deploy checks the entered key or issues a 30-day trial per Cloudflare account before creating anything, and stores `LICENSE_KEY` (secret) and `KSEF_ACCOUNT_ID` in the client Worker. Update requires an active license for the account, an entered key, or an unused trial. Without the binding the wizard deploys unlicensed, which keeps local tests working.
 
-The client Worker (`worker/src/license.ts`) checks once a day through the wizard's `POST /api/license` (key and account ID only; by account ID alone when it has no key), caches the result in D1 `license_state`, warns 7 days before expiry, allows 7 days of grace and then `requireLicense` makes `activeConnection` and credential saves fail with `license_blocked`. A key entered in the settings widget is sealed in D1 and wins over `LICENSE_KEY`. Licensing is off in mock mode or without `KSEF_WIZARD_URL`/`KSEF_ACCOUNT_ID`.
+The client Worker (`worker/src/license.ts`) checks once a day through the wizard's `POST /api/license` (key and account ID only; by account ID alone when it has no key), caches the result in D1 `license_state`, warns 7 days before expiry, allows 7 days of grace and then `requireLicense` makes `activeConnection` and credential saves fail with `license_blocked`. A key entered in the settings widget is sealed in D1 and wins over `LICENSE_KEY`. Licensing is off only in mock mode; a Worker missing the wizard address or account ID is blocked.
+
+Release builds pin the wizard origin from the `KSEF_WIZARD_URL` repository variable (`worker/scripts/worker-release.mjs` passes it to wrangler `--define`, read in `worker/src/wizard.ts`), so the Worker's own `KSEF_WIZARD_URL` setting cannot redirect license checks; tag builds fail without the variable. A changed address reaches Workers only with their next update.
 
 When changing this, deploy `keledones-license` before a wizard that binds to it: the wizard deploy needs the bound Worker to exist.
 
