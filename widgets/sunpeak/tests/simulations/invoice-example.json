@@ -1,0 +1,18 @@
+{
+  "tool": "ksef_get_invoice",
+  "userMessage": "Show the demo invoice for office supplies",
+  "toolInput": { "ksef_number": "1234567890-20261217-ABCDEF123456-02" },
+  "toolResult": {
+    "structuredContent": {
+      "environment": "test",
+      "ksefNumber": "1234567890-20261217-ABCDEF123456-02",
+      "invoiceNumber": "DEMO/2026/002",
+      "seller": "Example Office Supply",
+      "buyer": "Example Studio",
+      "issueDate": "2026-12-17",
+      "dueDates": ["2026-12-31"],
+      "grossAmount": "247.8",
+      "currency": "PLN"
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "tool": "ksef_open_history",
+  "userMessage": "Show an empty notification history",
+  "toolResult": { "structuredContent": { "notifications": [] } }
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ksef-cloud",
+  "version": "0.1.0",
+  "description": "Read KSeF invoices and follow new invoices through your own Cloudflare Worker.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "KSeF",
+        "shortDescription": "Read KSeF invoices from your own Worker",
+        "category": "Productivity",
+        "defaultPrompt": "Open KSeF settings."
+      }
+    }
+  }
+}

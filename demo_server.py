@@ -23,9 +23,8 @@ class DemoInvoiceList(TypedDict):
     invoices: list[DemoInvoice]
 
 
-def ksef_list_demo_invoices() -> DemoInvoiceList:
-    """List fictional incoming invoices for testing the MCP connection."""
-    return {
+def demo_invoice_list(*, local_stdio: bool = False) -> DemoInvoiceList:
+    result: DemoInvoiceList = {
         "synthetic": True,
         "invoices": [
             {
@@ -39,9 +38,22 @@ def ksef_list_demo_invoices() -> DemoInvoiceList:
             }
         ],
     }
+    if local_stdio:
+        result["invoices"].append(
+            {
+                "reference": "DEMO-KSEF-002",
+                "invoice_number": "DEMO/2026/002",
+                "supplier": "Example Office Supply",
+                "gross_amount": "247.80",
+                "currency": "PLN",
+                "issue_date": "2026-12-17",
+                "due_date": "2026-12-31",
+            }
+        )
+    return result
 
 
-def create_server(host: str, port: int) -> FastMCP:
+def create_server(host: str, port: int, *, local_stdio: bool = False) -> FastMCP:
     server = FastMCP(
         "KSeF Connector Demo",
         host=host,
@@ -49,12 +61,17 @@ def create_server(host: str, port: int) -> FastMCP:
         stateless_http=True,
         json_response=True,
     )
-    server.tool(annotations=ToolAnnotations(readOnlyHint=True))(ksef_list_demo_invoices)
+
+    @server.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    def ksef_list_demo_invoices() -> DemoInvoiceList:
+        """List fictional incoming invoices for testing the MCP connection."""
+        return demo_invoice_list(local_stdio=local_stdio)
+
     return server
 
 
 def create_demo_event() -> dict[str, object]:
-    invoice = ksef_list_demo_invoices()["invoices"][0]
+    invoice = demo_invoice_list()["invoices"][0]
     return {
         "eventId": f"demo-{uuid4()}",
         "name": "invoice.received",
@@ -77,4 +94,6 @@ if __name__ == "__main__":
     if args.sample_event:
         print(json.dumps(create_demo_event(), indent=2))
     else:
-        create_server(args.host, args.port).run(transport=args.transport)
+        create_server(args.host, args.port, local_stdio=args.transport == "stdio").run(
+            transport=args.transport
+        )

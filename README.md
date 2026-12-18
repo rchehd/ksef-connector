@@ -1,85 +1,59 @@
 # KSeF Connector
 
-A read-only MCP connector for Poland’s KSeF 2.0. KSeF Local runs on the computer where you install it in Codex and connects directly to the chosen KSeF environment.
+Read-only MCP for Poland’s KSeF 2.0. Each user deploys the TypeScript Worker in their own Cloudflare account. The Sunpeak widgets handle token or certificate setup, invoice previews, and notification history.
 
-## Install KSeF Local in Codex
+## Test locally
 
-You need Codex CLI, Python 3.12 or later, `uv` on your `PATH`, and Git credentials with read access to this private repository. On first launch `uv` installs the locked Python packages from PyPI.
+Requires Node.js 24+ and OpenSSL. Run from the repository root.
 
-```bash
-codex plugin marketplace add https://github.com/rchehd/ksef-connector.git --ref main
-codex plugin add ksef-local@ksef-connector
-codex plugin marketplace list
+```sh
+npm ci --prefix worker
+npm ci --prefix widgets/sunpeak
+npm --prefix widgets/sunpeak exec -- playwright install --only-shell chromium
+
+npm --prefix worker run lint:ts
+npm --prefix worker run check
+npm --prefix worker test
+npm --prefix worker run test:widgets
+npm --prefix worker run verify:bundle
+npm --prefix worker run package:worker
 ```
 
-### Connect with a certificate from Codex
+The tests use local D1 and a fictional KSeF server. `verify:bundle` builds the widgets and writes the bundled JavaScript Worker to `worker/dist/` without deploying it.
 
-1. In a **local** Codex session, ask **Open the local KSeF setup wizard**. Confirm the MCP tool call if Codex asks, then open the returned link in the browser on this same computer. The link expires after 10 minutes.
-2. Select your KSeF environment, enter the company's 10-digit NIP, then choose the certificate `.crt` and matching encrypted private key `.key`. Use a KSeF **type 1** certificate issued for **Uwierzytelnienie w systemie KSeF**. [KSeF certificate guide](https://ksef.podatki.gov.pl/informacje-ogolne-ksef-20/certyfikaty-ksef/)
-3. Enter the private key password on the local page and select **Check connection and save**. The wizard checks the file pair and asks KSeF for invoice read access before saving. Codex will use the saved configuration on its next KSeF call.
+Run `npm --prefix worker run preview:widgets` to open a local Sunpeak preview with fictional invoices and language settings. The command prints the preview URLs and the mock owner access code. The [simulation fixtures](widgets/sunpeak/tests/simulations) are source files for development and are excluded from the Worker release bundle.
 
-The form runs on `127.0.0.1`. It saves the encrypted private key and certificate in your user directory and puts the password in the system password store. Keep that store available for Codex to read the key. KSeF receives the signed authentication request. Open the setup wizard again to replace an expiring certificate. On Linux, the wizard uses the desktop session's Secret Service, such as GNOME Keyring.
+## Build the Codex plugin
 
-### Connect with a token from the terminal
-
-Use the marketplace root shown by `codex plugin marketplace list` as `<marketplace-root>`. Configure a dedicated token with only `przeglądanie faktur` for the chosen NIP. The default is TEST. For DEMO or PROD, switch `--environment` to `demo` or `production` and use credentials issued in that environment.
-
-```bash
-uv run --no-project --python ">=3.12" python "<marketplace-root>/plugins/ksef-local/ksef_config.py" configure --environment test
+```sh
+npm --prefix worker run build:plugin
+npm --prefix worker run lint:plugin
 ```
 
-The setup prompts for NIP and hides the token input. The file `~/.ksef-connector/credentials.json` is local plaintext protected with owner-only permissions on POSIX. On Windows it inherits the permissions of your user directory. Keep it outside synced folders and Git. The connector keeps KSeF access and refresh tokens in memory and sends the encrypted credential only to the official endpoint for the configured environment. It returns selected invoice fields to Codex for use in the conversation.
+The package is in `worker/plugin-dist/ksef-cloud/`. The default endpoint is the loopback mock. For a deployed Worker, pass its HTTPS endpoint with `npm --prefix worker run build:plugin -- https://your-worker.example/mcp`. The linter checks the generated files against the [Agent Plugins schemas](https://agent-plugins.org/schemas) and enforces the KSeF endpoint rules.
 
-Start a new Codex session and ask it to **check the local KSeF connection** or **list incoming invoices issued in a given date range**. The plugin also reads selected fields and due dates from supported FA invoice XML by KSeF number. Each listing covers one date range of up to 100 days and returns 20 records per page. For large results, narrow the date range. To remove the local credential, run the setup command with `clear` in place of `configure --environment test` and restart Codex. You can independently revoke the issued token in KSeF.
+## Connect a Worker
 
-## Use KSeF Local from Dot
+The deployment wizard creates the Worker, D1 and KV in the selected Cloudflare account. Save the MCP address and owner access code shown after deployment. Add the address in Codex or Claude, approve access on the Worker’s sign-in page, then open **KSeF settings** to save a token or certificate. [Codex](https://developers.openai.com/plugins/deploy/connect-chatgpt) · [Claude](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
 
-1. Install and configure KSeF Local on the computer that will run Codex. Check the connection in a local Codex session first.
-2. In the ChatGPT desktop app on that computer, select **Dot** in the sidebar. Open **Dot ›** under the avatar at the top of the conversation to show Dot’s profile.
-3. In **Devices** (called **Computers** in the documentation), find the entry marked **This computer**. Select **Allow** and confirm **Allow access**. The device should show **Access allowed**.
-4. Keep that computer online and the ChatGPT desktop app open. Ask Dot to run the task on that specific computer and use the local KSeF MCP.
+In **KSeF settings**, keep **Automatic** to follow the client language or choose English, Polish, Ukrainian or Russian. Save the selection with your owner access code. In automatic mode, scheduled notifications use the last saved client language when the scheduled call supplies none.
 
-> Start a local Codex task on my connected computer and use KSeF Local to list incoming invoices issued this month. Show the invoice numbers, suppliers, and totals.
+## Configure the deployment wizard
 
-You can send the same request from the ChatGPT mobile app. The local MCP runs on the connected computer. When that computer is offline, invoice lookup requires a separately hosted connector. [Connect your computer to Dot](https://learn.chatgpt.com/docs/dots/computers-and-apps#connect-your-computers)
+The wizard is a separate Worker defined in `worker/wrangler.provisioner.jsonc`. The project maintainer needs a verified domain and a [public Cloudflare OAuth client](https://developers.cloudflare.com/fundamentals/oauth/create-an-oauth-client/) using authorization code with S256 PKCE. Register the wizard’s HTTPS `/callback` URL with Cloudflare.
 
-If Dot can see the project but cannot see the MCP, ask it to create a new **local Codex thread** on the connected computer. A cloud thread can attach to the same project while still lacking access to the computer’s stdio MCP servers.
+Set the following Worker variables on the wizard:
 
-### Test Dot with a fictional invoice
+| Variable | Value |
+|---|---|
+| `PROVISIONER_ORIGIN` | Wizard HTTPS origin, without a trailing slash |
+| `CF_OAUTH_CLIENT_ID` | Public OAuth client identifier |
+| `CF_OAUTH_SCOPES` | `account:read workers_scripts:write d1:write workers_kv:write` |
+| `KSEF_RELEASE_URL` | Versioned GitHub release URL for `ksef-worker.json` |
+| `KSEF_RELEASE_SHA256` | SHA-256 from the release checksum file |
 
-With `uv` installed, run the following in a terminal. Replace `/absolute/path/to/ksef_connector` with the path to your checkout.
+CI checks the bundle and publishes it on a matching `v<version>` tag. The wizard and public OAuth client are pending deployment. OAuth and resource provisioning tests use mocks.
 
-```bash
-codex mcp add ksef-local-mock -- uv run --locked --project /absolute/path/to/ksef_connector python /absolute/path/to/ksef_connector/demo_server.py --transport stdio
-```
+## License
 
-Ask Dot to start a local Codex task on that computer, call `ksef_list_demo_invoices` from `ksef-local-mock`, and report the invoice number and total. Expect `DEMO/2026/001` for `123.00 PLN`. The mock uses fictional data and needs no KSeF token. Remove its registration with `codex mcp remove ksef-local-mock` after testing.
-
-Verified end to end with Dot delegating to a local Codex thread and calling the mock over stdio.
-
-## Run local tests
-
-```bash
-PYTHONPATH=plugins/ksef-local uv run --locked --project plugins/ksef-local python -m unittest discover -s tests -v
-```
-
-## Run the demo
-
-The demo serves one fictional invoice at `http://127.0.0.1:8085/mcp` and requires no credentials. It listens on the loopback interface.
-
-```bash
-uv sync --locked
-uv run --locked python demo_server.py
-```
-
-In the Codex desktop app, add that URL under **Settings → MCP servers** with Streamable HTTP. For a CLI-only setup, run `codex mcp add ksef-demo --url http://127.0.0.1:8085/mcp`. In a Codex session, ask it to call `ksef_list_demo_invoices` and show the result. Expect the fictional invoice `DEMO/2026/001` for `123.00 PLN` and `synthetic: true`.
-
-The server also supports stdio with `uv run --locked python demo_server.py --transport stdio`.
-
-## Prepare the Dot test
-
-For a test host that terminates HTTPS and sets `PORT`, run the synthetic server with `uv run --locked python demo_server.py --host 0.0.0.0 --port "$PORT"`. Use the host’s HTTPS URL with the `/mcp` path when connecting the private plugin.
-
-Run `uv run --locked python demo_server.py --sample-event` to print the planned `invoice.received` payload. This local command prints JSON. Subscription registration, callback verification, and delivery are part of the next milestone.
-
-The private HTTPS demo has already returned a synthetic invoice to Dot through a direct cloud tool call. Sending events and mobile push delivery remain separate tests.
+Free for personal use and internal business use. See [license terms](LICENSE.md) for distribution and hosted service restrictions.

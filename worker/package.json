@@ -1,0 +1,49 @@
+{
+  "name": "ksef-cloudflare-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build:widgets": "npm --prefix ../widgets/sunpeak run build",
+    "lint:ts": "cd .. && oxlint --deny-warnings shared worker/src worker/test worker/scripts worker/vitest.config.ts widgets/sunpeak/src widgets/sunpeak/tests widgets/sunpeak/playwright.config.ts widgets/sunpeak/embed-worker.mjs",
+    "build:plugin": "node scripts/plugin-package.mjs build",
+    "lint:plugin": "node scripts/plugin-package.mjs lint",
+    "prepackage:worker": "npm run build:widgets",
+    "package:worker": "node scripts/worker-release.mjs",
+    "predev": "npm run build:widgets",
+    "dev": "wrangler dev --local",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "db:remote": "wrangler d1 migrations apply DB --remote",
+    "precheck": "npm run build:widgets",
+    "check": "tsc --noEmit",
+    "pretest": "npm run build:widgets",
+    "test": "vitest run",
+    "test:widgets": "npm run build:widgets && node test/run-widget-tests.mjs",
+    "prepreview:widgets": "npm run build:widgets",
+    "preview:widgets": "node test/run-widget-tests.mjs --preview",
+    "build": "npm --prefix ../widgets/sunpeak ci && npm run build:widgets",
+    "preverify:bundle": "npm run build:widgets",
+    "verify:bundle": "wrangler deploy --dry-run --outdir dist",
+    "verify:provisioner": "wrangler deploy --dry-run --config wrangler.provisioner.jsonc",
+    "deploy": "npm run build && npm run db:remote && wrangler deploy"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.5.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@xmldom/xmldom": "0.9.12",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.12.1",
+    "@cloudflare/workers-types": "5.20261216.1",
+    "@types/node": "24.19.5",
+    "ajv": "8.20.0",
+    "oxlint": "1.98.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.175.0"
+  }
+}

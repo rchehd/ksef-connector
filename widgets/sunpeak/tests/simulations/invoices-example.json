@@ -1,0 +1,31 @@
+{
+  "tool": "ksef_list_invoices",
+  "userMessage": "Show the incoming demo invoices for December",
+  "toolInput": { "direction": "incoming", "from_date": "2026-12-01", "to_date": "2026-12-17" },
+  "toolResult": {
+    "structuredContent": {
+      "environment": "test",
+      "page": 0,
+      "nextPage": null,
+      "isTruncated": false,
+      "invoices": [
+        {
+          "ksefNumber": "1234567890-20261217-ABCDEF123456-02",
+          "invoiceNumber": "DEMO/2026/002",
+          "seller": "Example Office Supply",
+          "issueDate": "2026-12-17",
+          "grossAmount": "247.8",
+          "currency": "PLN"
+        },
+        {
+          "ksefNumber": "1234567890-20261201-ABCDEF123456-01",
+          "invoiceNumber": "DEMO/2026/001",
+          "seller": "Example Supplier",
+          "issueDate": "2026-12-01",
+          "grossAmount": "123.00",
+          "currency": "PLN"
+        }
+      ]
+    }
+  }
+}
