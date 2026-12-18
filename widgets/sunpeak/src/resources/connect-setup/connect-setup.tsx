@@ -111,7 +111,7 @@ export function ConnectSetupResource() {
   const feedbackText = feedback?.kind === 'copied' ? t.copied :
     feedback?.kind === 'error' ? translatedError(language, feedback.code, feedback.text || t.setupError) : undefined;
 
-  return <main lang={language} className="p-3 p-sm-4 bg-body text-body rounded" data-bs-theme={theme}>
+  return <main lang={language} className="p-3 p-sm-4 bg-body text-body" data-bs-theme={theme}>
     <h1 className="h4">{t.setup}</h1>
     {!deployment ? <>
       <p className="text-body-secondary">{t.setupIntro}</p>

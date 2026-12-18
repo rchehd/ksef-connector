@@ -6,9 +6,9 @@ const bootstrap = readFileSync(new URL('./vendor/bootstrap/bootstrap.min.css', i
 const theme = readFileSync(new URL('./keledones.css', import.meta.url), 'utf8');
 const css = `${bootstrap}
 ${theme}
-html, body { background-color: transparent; }
+html, body { background-color: #fff; }
 html { color-scheme: light; }
-html:has(main[data-bs-theme="dark"]) { color-scheme: dark; }
+html:has(main[data-bs-theme="dark"]), html:has(main[data-bs-theme="dark"]) body { color-scheme: dark; background-color: #212529; }
 `;
 const hash = text => createHash('sha256').update(text).digest('base64');
 mkdirSync(target, { recursive: true });
