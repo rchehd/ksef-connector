@@ -32,7 +32,7 @@ type Feedback = { kind: 'success'; key: Success } | { kind: 'preview'; count: nu
   { kind: 'error'; code?: string; text?: string };
 
 const contextChanges: Partial<Record<Success, (state: Settings) => string>> = {
-  credentialsSaved: state => `connected to ${state.environment}, NIP ${state.nip}`,
+  credentialsSaved: state => `connected to ${state.environment}`,
   disconnectedSuccess: () => 'KSeF disconnected',
   alertsEnabled: () => 'alerts enabled',
   alertsPaused: () => 'alerts paused',
