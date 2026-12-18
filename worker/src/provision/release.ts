@@ -55,6 +55,6 @@ export async function loadRelease(url: string, digest: string, fetcher: typeof f
   try { content = JSON.parse(new TextDecoder().decode(bytes)); }
   catch { throw invalid(); }
   const release = releaseSchema.safeParse(content);
-  if (!release.success || !url.endsWith(`/v${release.data.version}/ksef-worker.json`)) throw invalid();
+  if (!release.success || !url.endsWith(`/worker-v${release.data.version}/ksef-worker.json`)) throw invalid();
   return release.data;
 }

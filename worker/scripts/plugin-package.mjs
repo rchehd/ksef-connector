@@ -38,9 +38,9 @@ function lint(directory) {
       throw new Error(`${file}.json violates Agent Plugins 1.0.0: ${ajv.errorsText(ajv.errors)}`);
     }
   }
-  if (manifest.name !== 'ksef-cloud' || manifest.version !== json(new URL('../package.json', import.meta.url)).version ||
+  if (manifest.name !== 'ksef-cloud' || manifest.version !== json(source).version ||
       !manifest.description?.trim() || !manifest.extensions?.['com.openai']?.interface?.displayName?.trim()) {
-    throw new Error('The manifest must identify KSeF Cloud and use the same version as the Worker.');
+    throw new Error('The manifest must identify KSeF Cloud and keep the plugin source version.');
   }
   if (Object.keys(config.mcpServers).length !== 1 || config.mcpServers.ksef?.type !== 'streamable-http') {
     throw new Error('The package must contain exactly one KSeF Streamable HTTP server.');
@@ -62,10 +62,9 @@ function lintSource() {
   const agent = json(resolve(root, 'plugin.json'));
   const claude = json(resolve(root, '.claude-plugin/plugin.json'));
   const servers = json(resolve(root, '.mcp.json')).mcpServers ?? {};
-  const version = json(new URL('../package.json', import.meta.url)).version;
-  if (agent.name !== claude.name || agent.description !== claude.description ||
-      agent.version !== version || claude.version !== version) {
-    throw new Error('Both plugin manifests must share the name, description and Worker version.');
+  const version = claude.version;
+  if (agent.name !== claude.name || agent.description !== claude.description || agent.version !== version) {
+    throw new Error('Both plugin manifests must share the name, description and plugin version.');
   }
   const { ksef, 'ksef-setup': setup, ...others } = servers;
   if (claude.userConfig?.worker_url?.required !== true || Object.keys(others).length ||

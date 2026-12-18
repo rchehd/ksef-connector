@@ -5,7 +5,7 @@ import { hex } from '../src/provision/release';
 
 const origin = 'https://deploy.example';
 const token = 'f'.repeat(40);
-const releaseUrl = 'https://github.com/rchehd/ksef-connector/releases/download/v0.1.0/ksef-worker.json';
+const releaseUrl = 'https://github.com/rchehd/ksef-connector/releases/download/worker-v0.1.0/ksef-worker.json';
 const accountId = 'a'.repeat(32);
 const database = 'b'.repeat(8) + '-bbbb-bbbb-bbbb-' + 'b'.repeat(12);
 const namespace = 'c'.repeat(32);
