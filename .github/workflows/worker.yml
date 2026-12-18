@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v*', 'worker-v*']
   workflow_dispatch:
 
 permissions:
@@ -42,7 +42,7 @@ jobs:
       - run: npm --prefix worker run package:worker
       - run: npm --prefix worker run verify:provisioner
       - uses: actions/upload-artifact@v7
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/worker-v')
         with:
           name: ksef-worker
           path: |
@@ -52,7 +52,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/worker-v')
     needs: verify
     runs-on: ubuntu-24.04
     permissions:
@@ -69,11 +69,12 @@ jobs:
         run: |
           cd worker/release
           sha256sum --check ksef-worker.json.sha256
-          test "$KSEF_TAG" = "v$(jq -r .version ksef-worker.json)"
-          gh release create "$KSEF_TAG" --verify-tag --generate-notes ksef-worker.json ksef-worker.json.sha256 ../../LICENSE.md
+          test "$KSEF_TAG" = "worker-v$(jq -r .version ksef-worker.json)"
+          gh release create "$KSEF_TAG" --verify-tag --generate-notes --latest=false --title "KSeF Worker ${KSEF_TAG#worker-}" \
+            ksef-worker.json ksef-worker.json.sha256 ../../LICENSE.md
 
   wizard:
-    # Runs after a tag release, or alone from a manual run on main with the latest release.
+    # Runs after a Worker release, or alone from a manual run on main with the newest Worker release.
     if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.release.result == 'success' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
     needs: [verify, release]
     runs-on: ubuntu-24.04
@@ -101,7 +102,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          KSEF_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+          KSEF_TAG: ${{ startsWith(github.ref, 'refs/tags/worker-v') && github.ref_name || '' }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
@@ -109,16 +110,41 @@ jobs:
             echo "::error::Set the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets."
             exit 1
           fi
-          tag=${KSEF_TAG:-$(gh release view --json tagName --jq .tagName)}
+          tag=${KSEF_TAG:-$(gh release list --limit 100 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("worker-v"))] | sort_by(.createdAt) | last | .tagName // empty')}
+          [ -n "$tag" ] || { echo "::error::No worker-v release to deploy."; exit 1; }
           sha=$(gh release download "$tag" --pattern ksef-worker.json.sha256 --output - | cut -d' ' -f1)
           [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::No checksum in release $tag."; exit 1; }
           npx wrangler deploy --config wrangler.provisioner.jsonc \
             --var "KSEF_RELEASE_URL:https://github.com/$GH_REPO/releases/download/$tag/ksef-worker.json" \
             --var "KSEF_RELEASE_SHA256:$sha"
 
+  plugin:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Publish the plugin release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          KSEF_TAG: ${{ github.ref_name }}
+        run: |
+          test "$KSEF_TAG" = "v$(jq -r .version plugins/ksef-cloud/plugin.json)"
+          previous=$(git tag --list 'v*' --sort=-v:refname | grep -vx "$KSEF_TAG" | head -n 1)
+          gh release create "$KSEF_TAG" --verify-tag --generate-notes --title "KSeF Connector plugin $KSEF_TAG" \
+            ${previous:+--notes-start-tag "$previous"}
+
   marketplace:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: release
+    needs: plugin
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

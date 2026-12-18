@@ -25,7 +25,7 @@ export function hex(bytes: Uint8Array) {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export const releaseURL = /^https:\/\/github\.com\/rchehd\/ksef-connector\/releases\/download\/v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\/ksef-worker\.json$/;
+export const releaseURL = /^https:\/\/github\.com\/rchehd\/ksef-connector\/releases\/download\/worker-v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\/ksef-worker\.json$/;
 
 export async function loadRelease(url: string, digest: string, fetcher: typeof fetch) {
   const invalid = () => new AppError('invalid_release', 'The pinned KSeF Worker package could not be verified.', 502);
@@ -55,6 +55,6 @@ export async function loadRelease(url: string, digest: string, fetcher: typeof f
   try { content = JSON.parse(new TextDecoder().decode(bytes)); }
   catch { throw invalid(); }
   const release = releaseSchema.safeParse(content);
-  if (!release.success || !url.endsWith(`/v${release.data.version}/ksef-worker.json`)) throw invalid();
+  if (!release.success || !url.endsWith(`/worker-v${release.data.version}/ksef-worker.json`)) throw invalid();
   return release.data;
 }

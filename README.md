@@ -55,7 +55,10 @@ The package is in `worker/plugin-dist/ksef-cloud/`, with the Worker address fixe
 
 ## Release
 
-Bump the version in `worker/package.json`, `plugins/ksef-cloud/plugin.json` and `plugins/ksef-cloud/.claude-plugin/plugin.json`, then push a `v<version>` tag. CI checks the Worker and the plugin package, publishes the Worker bundle as a GitHub release, and opens a pull request in the marketplace that pins the tag and commit. Merging that pull request publishes the marketplace release `ksef-cloud-v<version>`.
+The Worker and the plugin have separate versions and tags.
+
+- **Worker:** bump the version in `worker/package.json`, then push a `worker-v<version>` tag. CI checks the Worker, publishes the bundle as a GitHub release and redeploys the deployment wizard pinned to it.
+- **Plugin:** bump the version in `plugins/ksef-cloud/plugin.json` and `plugins/ksef-cloud/.claude-plugin/plugin.json`, then push a `v<version>` tag. CI checks the plugin package, publishes release notes and opens a pull request in the marketplace that pins the tag and commit. Merging that pull request publishes the marketplace release `ksef-cloud-v<version>`.
 
 The marketplace pull request needs the `MARKETPLACE_TOKEN` repository secret: a fine-grained token for `rchehd/keledones-accounting` with read and write access to contents and pull requests.
 
@@ -69,17 +72,17 @@ In the **KSeF Connector settings** widget (plugin settings in the chat, not sett
 
 ## Configure the deployment wizard
 
-The wizard is a separate Worker defined in `worker/wrangler.provisioner.jsonc`, served on `workers.dev`. It needs no domain or OAuth client because each user pastes their own API token. CI deploys it after each `v<version>` release, pinned to that release's `ksef-worker.json` and SHA-256. To redeploy it alone with the latest release, run the **KSeF Worker** workflow manually on `main`.
+The wizard is a separate Worker defined in `worker/wrangler.provisioner.jsonc`, served on `workers.dev`. It needs no domain or OAuth client because each user pastes their own API token. CI deploys it after each `worker-v<version>` release, pinned to that release's `ksef-worker.json` and SHA-256. To redeploy it alone with the newest Worker release, run the **KSeF Worker** workflow manually on `main`.
 
 CI needs two repository secrets: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, a token from the **Edit Cloudflare Workers** template limited to your account. To deploy by hand instead:
 
 ```bash
 cd worker && npx wrangler deploy --config wrangler.provisioner.jsonc \
-  --var KSEF_RELEASE_URL:https://github.com/rchehd/ksef-connector/releases/download/v<version>/ksef-worker.json \
+  --var KSEF_RELEASE_URL:https://github.com/rchehd/ksef-connector/releases/download/worker-v<version>/ksef-worker.json \
   --var KSEF_RELEASE_SHA256:<sha256 from ksef-worker.json.sha256>
 ```
 
-CI checks the bundle and publishes it on a matching `v<version>` tag. Resource provisioning tests use mocks.
+CI checks the bundle and publishes it on a matching `worker-v<version>` tag. Resource provisioning tests use mocks.
 
 ## License
 
