@@ -3,7 +3,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const target = new URL('../../worker/src/generated/', import.meta.url);
 const bootstrap = readFileSync(new URL('./vendor/bootstrap/bootstrap.min.css', import.meta.url), 'utf8');
+const theme = readFileSync(new URL('./keledones.css', import.meta.url), 'utf8');
 const css = `${bootstrap}
+${theme}
 html, body { background-color: transparent; }
 html { color-scheme: light; }
 html:has(main[data-bs-theme="dark"]) { color-scheme: dark; }
