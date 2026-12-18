@@ -5,7 +5,7 @@ import { acceptedLanguage, isLanguage, resolveLanguage } from '../../shared/lang
 import { logo, styles } from './brand';
 import { boundedText, readInvoice } from './ksef';
 import {
-  activeConnection, checkConnection, disconnectSettings, invoiceClient, previewNotifications, saveSettings, settings, smallJSON, updateNotifications,
+  activeConnection, checkConnection, disconnectSettings, invoiceXml, previewNotifications, saveSettings, settings, smallJSON, updateNotifications,
 } from './service';
 import { pagesCopy } from './pages-copy';
 import { readLanguage, setLanguage } from './store';
@@ -209,7 +209,7 @@ async function invoicePage(request: Request, env: Env, number: string, download:
       401);
   }
   const connection = await activeConnection(env);
-  const xml = await invoiceClient(env, connection).xml(number);
+  const xml = await invoiceXml(env, connection, number);
   const xmlLink = `<p><a href="/invoice/${number}/xml">${view.t.downloadXml}</a></p>`;
   if (download) {
     const headers = headersFor('application/octet-stream');

@@ -1,11 +1,11 @@
 ---
 schema_version: 3
-nodes_hash: 'sha256:5d6ae33bea711b358b2f6cd37a9f92388917c8eb6ee5ee85710c9601f91796f5'
-node_count: 16
+nodes_hash: 'sha256:6c6aeefbb49d99aa14d4efdb842ea203903ec114a41a567c0b11293e08d4d4b0'
+node_count: 17
 ---
 # kenkeep Graph
 
-Total nodes: 16
+Total nodes: 17
 
 ## map-codex-plugin-package
 
@@ -38,8 +38,9 @@ Total nodes: 16
 - **kind:** map
 - **title:** Where the Worker keeps secrets, sync state and invoice data
 - **path:** worker/map-ksef-data-storage.md
-- **tags:** storage, d1, security
-- **derived_from:** KSEF-WORKER-PLAN.local.md
+- **tags:** storage, d1, security, encryption
+- **relates_to:** practice-log-technical-fields-only, practice-credentials-direct-to-worker-route
+- **derived_from:** KSEF-WORKER-PLAN.local.md, f6901497-26a5-4bc7-872e-4428fda1cfce:map:0
 
 ## map-ksef-language-setting
 
@@ -124,6 +125,14 @@ Total nodes: 16
 - **path:** worker/practice-log-technical-fields-only.md
 - **tags:** logging, privacy, worker
 - **derived_from:** KSEF-WORKER-PLAN.local.md
+
+## practice-run-kk-curate-before-every-push
+
+- **kind:** practice
+- **title:** Run kk-curate before every push
+- **path:** worker/practice-run-kk-curate-before-every-push.md
+- **tags:** workflow, kenkeep, git
+- **derived_from:** f6901497-26a5-4bc7-872e-4428fda1cfce:practice:0
 
 ## practice-style-widgets-with-bootstrap-and-the-keledones-palette
 

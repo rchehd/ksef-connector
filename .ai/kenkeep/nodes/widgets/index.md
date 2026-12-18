@@ -20,8 +20,8 @@ _None yet._
 ## By topic
 
 ### #widgets
-- Open [**Build every widget for phone, tablet and desktop**](practice-build-every-widget-for-phone-tablet-and-desktop.md) — Many users connect and read invoices from a phone, so widgets must lay out at phone, tablet and desktop widths in light and dark themes.
 - Open [**Send KSeF credentials only to the Worker's HTTPS route**](../privacy/practice-credentials-direct-to-worker-route.md) — Settings form posts credentials straight to the owner's Worker; MCP exposes only validation status
+- Open [**Build every widget for phone, tablet and desktop**](practice-build-every-widget-for-phone-tablet-and-desktop.md) — Many users connect and read invoices from a phone, so widgets must lay out at phone, tablet and desktop widths in light and dark themes.
 - Open [**Style widgets with Bootstrap and the Keledones palette**](practice-style-widgets-with-bootstrap-and-the-keledones-palette.md) — Widgets use plain Bootstrap 5 classes; widgets/sunpeak/keledones.css maps the Keledones ink blue and seal gold onto Bootstrap variables.
 ### #accountants
 - Open [**Design user setup for non-technical accountants in web chat**](practice-design-user-setup-for-non-technical-accountants-in-web-chat.md) — Every user-facing step must work from ChatGPT or Claude in the browser or phone app, without a terminal.

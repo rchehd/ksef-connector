@@ -88,6 +88,10 @@ npx wrangler deploy --config wrangler.provisioner.jsonc \
 Set the `RELEASES` binding `id` in `wrangler.provisioner.jsonc` to the namespace id first. CI checks the bundle and publishes it on a matching `worker-v<version>` tag. Resource provisioning tests use mocks.
 
 
+### Stored data
+
+The Worker stores KSeF credentials and cached invoice XML in D1 encrypted with AES-256-GCM; the invoice key is derived from `CREDENTIAL_KEY`. It keeps up to 2000 recently used invoices per NIP and environment, and disconnecting the credential deletes them. NIP, KSeF numbers and dates stay readable because queries need them.
+
 ### Update a Worker
 
 Every Worker deployed by the wizard knows the wizard address (`KSEF_WIZARD_URL`). When the wizard's `/api/release` reports a newer version, the settings widget shows "Version X is available" with an **Update** button. It opens the wizard's `/update?worker=<address>` page, where the user pastes a Cloudflare API token. The wizard applies pending D1 migrations and uploads the new release to the same Worker, keeping its address, D1 and KV data and the `OWNER_KEY` and `CREDENTIAL_KEY` secrets.
