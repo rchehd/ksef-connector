@@ -3,14 +3,14 @@ import { clientLanguage, resolveLanguage } from '../../../shared/language';
 import type { Language, LanguagePreference } from '../../../shared/language';
 
 const en = {
-  settings: 'KSeF settings', demo: 'Synthetic KSeF test. Use demo credentials.', disconnected: 'KSeF is not connected.',
+  settings: 'KSeF Connector settings', demo: 'Synthetic KSeF test. Use demo credentials.', disconnected: 'KSeF is not connected.',
   connected: 'Connected to', expires: 'Certificate expires', checked: 'Connection checked', ownerCode: 'Worker owner access code',
   loadCompany: 'Load company settings', ownerLoaded: 'Owner settings loaded.', environment: 'KSeF environment',
   production: 'Production', nip: 'Company NIP', authMethod: 'Authentication method', token: 'KSeF token', certificate: 'Certificate',
   certificateFile: 'Certificate (.crt)', privateKey: 'Private key (.key)', password: 'Private key password',
   verifySave: 'Verify and save', credentialsSaved: 'KSeF credentials verified and saved.', checkSaved: 'Check saved connection',
   accessVerified: 'Invoice read access verified.', openSettings: 'Open settings from your KSeF Worker.',
-  settingsError: 'KSeF settings could not be updated.',
+  settingsError: 'KSeF Connector settings could not be updated.',
   language: 'Language', automatic: 'Automatic (client language)', saveLanguage: 'Save language', languageSaved: 'Language saved.',
   alerts: 'Invoice notifications', schedule: 'Set the schedule in Dot or Claude. New alerts start from the time you enable them.',
   alertsEnabled: 'Alerts enabled', alertsPaused: 'Alerts paused', lastCheck: 'Last check', syncError: 'Last sync error',
@@ -28,14 +28,14 @@ const en = {
 };
 
 const pl: typeof en = {
-  settings: 'Ustawienia KSeF', demo: 'Test KSeF na fikcyjnych danych. Użyj danych demonstracyjnych.', disconnected: 'KSeF nie jest połączony.',
+  settings: 'Ustawienia KSeF Connector', demo: 'Test KSeF na fikcyjnych danych. Użyj danych demonstracyjnych.', disconnected: 'KSeF nie jest połączony.',
   connected: 'Połączono z', expires: 'Certyfikat wygasa', checked: 'Sprawdzono połączenie', ownerCode: 'Kod dostępu właściciela Workera',
   loadCompany: 'Wczytaj ustawienia firmy', ownerLoaded: 'Wczytano ustawienia właściciela.', environment: 'Środowisko KSeF',
   production: 'Produkcja', nip: 'NIP firmy', authMethod: 'Metoda uwierzytelniania', token: 'Token KSeF', certificate: 'Certyfikat',
   certificateFile: 'Certyfikat (.crt)', privateKey: 'Klucz prywatny (.key)', password: 'Hasło klucza prywatnego',
   verifySave: 'Sprawdź i zapisz', credentialsSaved: 'Sprawdzono i zapisano dane uwierzytelniające KSeF.',
   checkSaved: 'Sprawdź zapisane połączenie', accessVerified: 'Potwierdzono dostęp do odczytu faktur.',
-  openSettings: 'Otwórz ustawienia z poziomu Workera KSeF.', settingsError: 'Nie udało się zaktualizować ustawień KSeF.',
+  openSettings: 'Otwórz ustawienia z poziomu Workera KSeF.', settingsError: 'Nie udało się zaktualizować ustawień KSeF Connector.',
   language: 'Język', automatic: 'Automatycznie (język klienta)', saveLanguage: 'Zapisz język', languageSaved: 'Zapisano język.',
   alerts: 'Powiadomienia o fakturach', schedule: 'Ustaw harmonogram w Dot lub Claude. Powiadomienia będą wysyłane od chwili ich włączenia.',
   alertsEnabled: 'Powiadomienia włączone', alertsPaused: 'Powiadomienia wstrzymane', lastCheck: 'Ostatnie sprawdzenie',
@@ -53,7 +53,7 @@ const pl: typeof en = {
 };
 
 const uk: typeof en = {
-  settings: 'Налаштування KSeF', demo: 'Тест KSeF на вигаданих даних. Використовуйте демонстраційні дані.',
+  settings: 'Налаштування KSeF Connector', demo: 'Тест KSeF на вигаданих даних. Використовуйте демонстраційні дані.',
   disconnected: 'KSeF не підключено.', connected: 'Підключено до', expires: 'Сертифікат дійсний до',
   checked: 'Підключення перевірено', ownerCode: 'Код доступу власника Worker', loadCompany: 'Завантажити налаштування компанії',
   ownerLoaded: 'Налаштування власника завантажено.', environment: 'Середовище KSeF', production: 'Виробниче',
@@ -61,7 +61,7 @@ const uk: typeof en = {
   certificateFile: 'Сертифікат (.crt)', privateKey: 'Приватний ключ (.key)', password: 'Пароль приватного ключа',
   verifySave: 'Перевірити й зберегти', credentialsSaved: 'Дані для входу в KSeF перевірено й збережено.',
   checkSaved: 'Перевірити збережене підключення', accessVerified: 'Доступ до читання фактур підтверджено.',
-  openSettings: 'Відкрийте налаштування зі свого KSeF Worker.', settingsError: 'Не вдалося оновити налаштування KSeF.',
+  openSettings: 'Відкрийте налаштування зі свого KSeF Worker.', settingsError: 'Не вдалося оновити налаштування KSeF Connector.',
   language: 'Мова', automatic: 'Автоматично (мова клієнта)', saveLanguage: 'Зберегти мову', languageSaved: 'Мову збережено.',
   alerts: 'Сповіщення про фактури', schedule: 'Налаштуйте розклад у Dot або Claude. Сповіщення надходитимуть з моменту ввімкнення.',
   alertsEnabled: 'Сповіщення ввімкнено', alertsPaused: 'Сповіщення призупинено', lastCheck: 'Остання перевірка',
@@ -79,7 +79,7 @@ const uk: typeof en = {
 };
 
 const ru: typeof en = {
-  settings: 'Настройки KSeF', demo: 'Тест KSeF на вымышленных данных. Используйте демонстрационные данные.',
+  settings: 'Настройки KSeF Connector', demo: 'Тест KSeF на вымышленных данных. Используйте демонстрационные данные.',
   disconnected: 'KSeF не подключён.', connected: 'Подключено к', expires: 'Сертификат действует до',
   checked: 'Подключение проверено', ownerCode: 'Код доступа владельца Worker', loadCompany: 'Загрузить настройки компании',
   ownerLoaded: 'Настройки владельца загружены.', environment: 'Среда KSeF', production: 'Производственная',
@@ -87,7 +87,7 @@ const ru: typeof en = {
   certificateFile: 'Сертификат (.crt)', privateKey: 'Закрытый ключ (.key)', password: 'Пароль закрытого ключа',
   verifySave: 'Проверить и сохранить', credentialsSaved: 'Данные для входа в KSeF проверены и сохранены.',
   checkSaved: 'Проверить сохранённое подключение', accessVerified: 'Доступ к чтению фактур подтверждён.',
-  openSettings: 'Откройте настройки из своего KSeF Worker.', settingsError: 'Не удалось обновить настройки KSeF.',
+  openSettings: 'Откройте настройки из своего KSeF Worker.', settingsError: 'Не удалось обновить настройки KSeF Connector.',
   language: 'Язык', automatic: 'Автоматически (язык клиента)', saveLanguage: 'Сохранить язык', languageSaved: 'Язык сохранён.',
   alerts: 'Уведомления о фактурах', schedule: 'Настройте расписание в Dot или Claude. Уведомления будут приходить с момента включения.',
   alertsEnabled: 'Уведомления включены', alertsPaused: 'Уведомления приостановлены', lastCheck: 'Последняя проверка',

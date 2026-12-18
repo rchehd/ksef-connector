@@ -129,7 +129,7 @@ async function ownerAPI(request: Request, env: Env, path: string) {
   const origin = request.headers.get('Origin');
   const client = acceptedLanguage(request.headers.get('Accept-Language'));
   if (origin && !widgetOrigin(request, origin)) return json({
-    error: 'widget_required', message: translatedError(client ?? 'en', 'widget_required', 'Open settings from the KSeF widget.'),
+    error: 'widget_required', message: translatedError(client ?? 'en', 'widget_required', 'Open settings in the KSeF Connector widget.'),
   }, 403);
   const cors = new Headers();
   if (origin) {
@@ -226,7 +226,7 @@ export async function serveWebsite(request: Request, env: Env) {
   const invoice = url.pathname.match(invoicePath);
   if (invoice && request.method === 'GET') return invoicePage(request, env, invoice[1], Boolean(invoice[2]));
   if (url.pathname === '/' && request.method === 'GET') {
-    return page('KSeF Connector', '<p>Connect an MCP client to the /mcp endpoint. Open KSeF settings from the plugin to add a token or certificate.</p>');
+    return page('KSeF Connector', '<p>Connect an MCP client to the /mcp endpoint. Open KSeF Connector settings from the plugin to add a token or certificate.</p>');
   }
   return page('Page unavailable', '', 404);
 }

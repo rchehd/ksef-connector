@@ -8,7 +8,7 @@ const translations = {
     'Wybierz język z listy.', 'Виберіть мову зі списку.', 'Выберите язык из списка.',
   ],
   widget_required: [
-    'Otwórz ustawienia w widżecie KSeF.', 'Відкрийте налаштування у віджеті KSeF.', 'Откройте настройки в виджете KSeF.',
+    'Otwórz ustawienia w widżecie KSeF Connector.', 'Відкрийте налаштування у віджеті KSeF Connector.', 'Откройте настройки в виджете KSeF Connector.',
   ],
   unknown_action: [
     'Nieznana operacja ustawień.', 'Невідома дія в налаштуваннях.', 'Неизвестное действие в настройках.',
@@ -76,9 +76,9 @@ const translations = {
     'Сертификат и закрытый ключ не соответствуют друг другу.',
   ],
   unconfigured: [
-    'Otwórz ustawienia KSeF i dodaj dane uwierzytelniające.',
-    'Відкрийте налаштування KSeF і додайте дані для входу.',
-    'Откройте настройки KSeF и добавьте данные для входа.',
+    'Otwórz ustawienia KSeF Connector i dodaj dane uwierzytelniające.',
+    'Відкрийте налаштування KSeF Connector і додайте дані для входу.',
+    'Откройте настройки KSeF Connector и добавьте данные для входа.',
   ],
   settings_changed: [
     'Połączenie zmieniło się. Odśwież ustawienia i spróbuj ponownie.',
