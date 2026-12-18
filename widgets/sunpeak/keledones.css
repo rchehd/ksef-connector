@@ -1,0 +1,31 @@
+/* Keledones palette over Bootstrap: ink blue for actions and links, seal gold for focus. */
+:root, [data-bs-theme=light] {
+  --bs-primary: #1f5673; --bs-primary-rgb: 31, 86, 115;
+  --bs-link-color: #1f5673; --bs-link-color-rgb: 31, 86, 115;
+  --bs-link-hover-color: #163f55; --bs-link-hover-color-rgb: 22, 63, 85;
+  --bs-primary-text-emphasis: #163f55; --bs-primary-bg-subtle: #e3eef4; --bs-primary-border-subtle: #9ccbdd;
+  --keledones-ink: #1f5673; --keledones-ink-hover: #194862; --keledones-on-ink: #fff;
+}
+[data-bs-theme=dark] {
+  --bs-primary: #9ccbdd; --bs-primary-rgb: 156, 203, 221;
+  --bs-link-color: #9ccbdd; --bs-link-color-rgb: 156, 203, 221;
+  --bs-link-hover-color: #c4e1ec; --bs-link-hover-color-rgb: 196, 225, 236;
+  --bs-primary-text-emphasis: #c4e1ec; --bs-primary-bg-subtle: #13323f; --bs-primary-border-subtle: #2f6a85;
+  --keledones-ink: #9ccbdd; --keledones-ink-hover: #b4d8e6; --keledones-on-ink: #0e1a21;
+}
+.btn-primary {
+  --bs-btn-color: var(--keledones-on-ink); --bs-btn-bg: var(--keledones-ink); --bs-btn-border-color: var(--keledones-ink);
+  --bs-btn-hover-color: var(--keledones-on-ink); --bs-btn-hover-bg: var(--keledones-ink-hover); --bs-btn-hover-border-color: var(--keledones-ink-hover);
+  --bs-btn-active-color: var(--keledones-on-ink); --bs-btn-active-bg: var(--keledones-ink-hover); --bs-btn-active-border-color: var(--keledones-ink-hover);
+  --bs-btn-disabled-color: var(--keledones-on-ink); --bs-btn-disabled-bg: var(--keledones-ink); --bs-btn-disabled-border-color: var(--keledones-ink);
+  --bs-btn-focus-shadow-rgb: 217, 154, 67;
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--keledones-ink); --bs-btn-border-color: var(--keledones-ink);
+  --bs-btn-hover-color: var(--keledones-on-ink); --bs-btn-hover-bg: var(--keledones-ink); --bs-btn-hover-border-color: var(--keledones-ink);
+  --bs-btn-active-color: var(--keledones-on-ink); --bs-btn-active-bg: var(--keledones-ink); --bs-btn-active-border-color: var(--keledones-ink);
+  --bs-btn-disabled-color: var(--keledones-ink); --bs-btn-disabled-border-color: var(--keledones-ink);
+  --bs-btn-focus-shadow-rgb: 217, 154, 67;
+}
+.btn-link { --bs-btn-focus-shadow-rgb: 217, 154, 67; }
+.form-control:focus, .form-select:focus { border-color: #d99a43; box-shadow: 0 0 0 .25rem rgba(217, 154, 67, .3); }

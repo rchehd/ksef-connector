@@ -12,7 +12,7 @@ test('previews two Polish demo invoices with clean corners in dark mode', async 
   const app = (await inspector.renderTool('invoices-example', undefined, { theme: 'dark', locale: 'pl-PL' })).app();
   await expect(app.getByRole('heading', { name: 'Faktury' })).toBeVisible();
   await expect(app.locator('html')).toHaveCSS('color-scheme', 'dark');
-  await expect(app.locator('body')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(app.locator('body')).toHaveCSS('background-color', 'rgb(33, 37, 41)');
   await expect(app.getByRole('listitem')).toHaveCount(2);
   await expect(app.getByText('Example Office Supply', { exact: false })).toBeVisible();
 });

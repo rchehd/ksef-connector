@@ -175,7 +175,7 @@ export function InvoicePreviewResource() {
   const open = workerOrigin ? (number: string) => void load('ksef_get_invoice', { ksef_number: number }, true) : undefined;
   const selected = detail && detail.parent === current ? detail.invoice : undefined;
 
-  return <main lang={language} className="p-3 p-sm-4 bg-body text-body rounded" data-bs-theme={theme}>
+  return <main lang={language} className="p-3 p-sm-4 bg-body text-body" data-bs-theme={theme}>
     {error && <p className="alert alert-warning" role="status">{error}</p>}
     {pending && <p className="text-body-secondary" role="status">{t.loading}</p>}
     {isError ? <p className="alert alert-warning mb-0" role="status">{t.invoiceError}</p> :

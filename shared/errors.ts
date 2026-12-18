@@ -159,6 +159,27 @@ const translations = {
     'Локальний тест потребує середовища DEMO й локальної адреси.',
     'Локальный тест требует среды DEMO и локального адреса.',
   ],
+  invalid_cloudflare_token: [
+    'To nie jest token dostępu Cloudflare. Utwórz go linkiem z kroku 2 i wklej ponownie.',
+    'Це не токен доступу Cloudflare. Створіть його за посиланням із кроку 2 і вставте ще раз.',
+    'Это не токен доступа Cloudflare. Создайте его по ссылке из шага 2 и вставьте ещё раз.',
+  ],
+  account_selection: [
+    'Ogranicz token Cloudflare do jednego konta w Account Resources i spróbuj ponownie.',
+    'Обмежте токен Cloudflare одним акаунтом у розділі Account Resources і спробуйте ще раз.',
+    'Ограничьте токен Cloudflare одним аккаунтом в разделе Account Resources и попробуйте ещё раз.',
+  ],
+  invalid_release: [
+    'Nie udało się zweryfikować pakietu KSeF Worker.', 'Не вдалося перевірити пакет KSeF Worker.', 'Не удалось проверить пакет KSeF Worker.',
+  ],
+  migration: [
+    'Cloudflare nie potwierdził migracji bazy D1.', 'Cloudflare не підтвердив міграцію бази D1.', 'Cloudflare не подтвердил миграцию базы D1.',
+  ],
+  deployment_unfinished: [
+    'Wdrożenie nie zostało ukończone. Sprawdź panel Cloudflare przed ponowną próbą.',
+    'Розгортання не завершилося. Перевірте панель Cloudflare перед повторною спробою.',
+    'Развёртывание не завершилось. Проверьте панель Cloudflare перед повторной попыткой.',
+  ],
   internal_error: [
     'KSeF Connector nie mógł wykonać operacji.', 'KSeF Connector не зміг виконати дію.', 'KSeF Connector не смог выполнить действие.',
   ],

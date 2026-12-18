@@ -9,6 +9,7 @@ import {
 import { readLanguage, setLanguage } from './store';
 import { AppError, escapeHTML, ksefReference, publicError } from './types';
 import type { Env } from './types';
+import { widgetOrigin } from './widget';
 
 const sessionLifetime = 30 * 60;
 const invoicePath = /^\/invoice\/([1-9]\d{9}-\d{8}-[0-9A-F]{6}-?[0-9A-F]{6}-[0-9A-F]{2})(\/xml)?$/;
@@ -112,17 +113,6 @@ export async function oauthAuthorize(request: Request, env: Env, helpers: OAuthH
   headers.set('Cache-Control', 'no-store');
   setOwnerCookie(headers, env, url);
   return new Response(null, { status: 303, headers });
-}
-
-function widgetOrigin(request: Request, origin: string) {
-  if (origin === 'null' || origin === new URL(request.url).origin) return true;
-  try {
-    const url = new URL(origin);
-    const sandbox = url.hostname.endsWith('.oaiusercontent.com') || /^[0-9a-f]{32}\.claudemcpcontent\.com$/.test(url.hostname);
-    return url.origin === origin && ((url.protocol === 'https:' && sandbox) ||
-      (new URL(request.url).protocol === 'http:' && url.protocol === 'http:' &&
-        ['127.0.0.1', 'localhost'].includes(url.hostname)));
-  } catch { return false; }
 }
 
 async function ownerAPI(request: Request, env: Env, path: string) {

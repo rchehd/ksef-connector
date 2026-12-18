@@ -90,8 +90,12 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: worker/package-lock.json
+          cache-dependency-path: |
+            worker/package-lock.json
+            widgets/sunpeak/package-lock.json
+      - run: npm ci --prefix widgets/sunpeak
       - run: npm ci --prefix worker
+      - run: npm --prefix worker run build:widgets
       - name: Deploy the deployment wizard with the release it installs
         working-directory: worker
         env:

@@ -91,7 +91,7 @@ export function WorkerSettingsResource() {
       feedback?.kind === 'error' ? translatedError(language, feedback.code, feedback.text || t.settingsError) : undefined;
   const environment = state?.environment === 'production' ? t.production : state?.environment?.toUpperCase();
 
-  return <main lang={language} className="p-3 p-sm-4 bg-body text-body rounded" data-bs-theme={theme}>
+  return <main lang={language} className="p-3 p-sm-4 bg-body text-body" data-bs-theme={theme}>
     <h1 className="h4">{t.settings}</h1>
     {state?.mockMode && <p className="text-body-secondary">{t.demo}</p>}
     <p role="status">{state?.connected ? `${t.connected} ${environment}${state.nip ? ` · NIP ${state.nip}` : ''}` : t.disconnected}</p>

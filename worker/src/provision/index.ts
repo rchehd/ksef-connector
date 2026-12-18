@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { AppError, escapeHTML } from '../types';
+import { widgetOrigin } from '../widget';
 import { provision } from './cloudflare';
+import { serveSetupMcp } from './mcp';
 import { logo } from './logo';
 import { loadRelease, releaseURL } from './release';
 
@@ -24,6 +26,8 @@ const tokenTemplate = tokensPage + '?' + new URLSearchParams({
   zoneId: 'all',
   name: 'KSeF Connector deployment',
 }).toString().replaceAll('+', '%20');
+
+const links = { signupURL: 'https://dash.cloudflare.com/sign-up', tokenURL: tokenTemplate, tokensURL: tokensPage };
 
 const styles = `
   :root{--paper:#f4f7f8;--sheet:#fff;--ink:#1f5673;--ink-2:#48697b;--rule:#d3e0e6;--seal:#d99a43;--alert:#9c3b2b;color-scheme:light dark}
@@ -70,7 +74,7 @@ const external = 'target="_blank" rel="noopener noreferrer"';
 
 const start = () => page('Connect KSeF to your own Cloudflare', `<p>Setup puts the connector in your Cloudflare account, so your invoices go only between the chat, your account and KSeF. It takes about three minutes and is free.</p>
   <ol>
-    <li><span>No Cloudflare account yet? <a href="https://dash.cloudflare.com/sign-up" ${external}>Create a free one</a>.</span></li>
+    <li><span>No Cloudflare account yet? <a href="${links.signupURL}" ${external}>Create a free one</a>.</span></li>
     <li><span><a href="${escapeHTML(tokenTemplate)}" ${external}>Create an access token</a>. The permissions are already filled in. Under Account Resources choose your account, select Create Token and copy it.</span></li>
     <li><span>Paste the token below and select Deploy. It is used once and not stored.</span></li>
   </ol>
@@ -80,13 +84,48 @@ const start = () => page('Connect KSeF to your own Cloudflare', `<p>Setup puts t
     <button type="submit">Deploy</button>
   </form>`);
 
-async function deploy(request: Request, config: Config, fetcher: typeof fetch) {
-  const token = (await request.formData().catch(() => undefined))?.get('token');
-  if (typeof token !== 'string' || !apiToken.test(token.trim())) {
-    throw new AppError('token', 'This is not a Cloudflare access token. Create one with the link in step 2 and paste it again.');
+function readToken(value: unknown) {
+  const token = typeof value === 'string' ? value.trim() : '';
+  if (!apiToken.test(token)) {
+    throw new AppError('invalid_cloudflare_token', 'This is not a Cloudflare access token. Create one with the link in step 2 and paste it again.');
   }
+  return token;
+}
+
+async function install(token: string, config: Config, fetcher: typeof fetch) {
   const release = await loadRelease(config.KSEF_RELEASE_URL, config.KSEF_RELEASE_SHA256, fetcher);
-  const result = await provision(token.trim(), release, fetcher);
+  const { endpoint, ownerKey } = await provision(token, release, fetcher);
+  return { endpoint, ownerKey };
+}
+
+function failure(reason: unknown) {
+  return reason instanceof AppError ? reason :
+    new AppError('deployment_unfinished', 'Deployment could not finish. Check your Cloudflare dashboard before retrying.', 502);
+}
+
+// The setup widget posts the token as a bearer header from the Claude or ChatGPT sandbox.
+async function deployAPI(request: Request, config: Config, fetcher: typeof fetch) {
+  const origin = request.headers.get('Origin');
+  if (!origin || !widgetOrigin(request, origin)) {
+    return Response.json({ error: 'setup_widget_required', message: 'Open the KSeF Connector setup widget.' }, { status: 403 });
+  }
+  const headers = new Headers({
+    'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Authorization', 'Cache-Control': 'no-store', Vary: 'Origin',
+  });
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+  try {
+    const token = readToken(request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1]);
+    return Response.json(await install(token, config, fetcher), { headers });
+  } catch (reason) {
+    const error = failure(reason);
+    return Response.json({ error: error.code, message: error.message }, { status: error.status, headers });
+  }
+}
+
+async function deploy(request: Request, config: Config, fetcher: typeof fetch) {
+  const token = readToken((await request.formData().catch(() => undefined))?.get('token'));
+  const result = await install(token, config, fetcher);
   return page('KSeF Connector is ready', `<p>Save both values now. The owner code is shown only once and cannot be recovered.</p>
     <div class="sheet">
       <label for="address">Connector address<span>Add it to Claude or ChatGPT.</span></label>
@@ -108,12 +147,16 @@ export async function serveProvisioner(request: Request, env: unknown, fetcher: 
   const url = new URL(request.url);
   try {
     if (url.pathname === '/' && request.method === 'GET') return start();
+    if (url.pathname === '/mcp') return await serveSetupMcp(request, links);
+    if (url.pathname === '/api/deploy' && ['POST', 'OPTIONS'].includes(request.method)) {
+      return await deployAPI(request, config.data, fetcher);
+    }
     if (url.pathname === '/deploy' && request.method === 'POST' && request.headers.get('Origin') === url.origin) {
       return await deploy(request, config.data, fetcher);
     }
     return page('Page not found', '<p><a href="/">Go to the setup page</a></p>', 404);
   } catch (reason) {
-    const error = reason instanceof AppError ? reason : new AppError('unexpected', 'Deployment could not finish. Check your Cloudflare dashboard before retrying.', 502);
+    const error = failure(reason);
     return page('Deployment stopped', `<div class="sheet alert"><p>${escapeHTML(error.message)}</p></div><p><a href="/">Back to setup</a></p>`, error.status);
   }
 }
