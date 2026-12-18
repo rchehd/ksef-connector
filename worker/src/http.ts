@@ -38,6 +38,7 @@ function json(value: unknown, status = 200) {
 
 function page(title: string, content: string, status = 200, input?: Headers) {
   const headers = headersFor('text/html; charset=utf-8');
+  headers.set('Referrer-Policy', 'same-origin');
   headers.set('Content-Security-Policy', "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
   if (input) {
     for (const [name, value] of input) if (name !== 'set-cookie') headers.set(name, value);
