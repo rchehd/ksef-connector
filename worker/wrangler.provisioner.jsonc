@@ -3,7 +3,7 @@
   "name": "ksef-deployment-wizard",
   "main": "src/provision/index.ts",
   "compatibility_date": "2026-12-17",
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": false }
 }

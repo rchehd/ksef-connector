@@ -72,6 +72,46 @@ jobs:
           test "$KSEF_TAG" = "v$(jq -r .version ksef-worker.json)"
           gh release create "$KSEF_TAG" --verify-tag --generate-notes ksef-worker.json ksef-worker.json.sha256 ../../LICENSE.md
 
+  wizard:
+    # Runs after a tag release, or alone from a manual run on main with the latest release.
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.release.result == 'success' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
+    needs: [verify, release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - run: npm ci --prefix worker
+      - name: Deploy the deployment wizard with the release it installs
+        working-directory: worker
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          KSEF_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Set the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets."
+            exit 1
+          fi
+          tag=${KSEF_TAG:-$(gh release view --json tagName --jq .tagName)}
+          sha=$(gh release download "$tag" --pattern ksef-worker.json.sha256 --output - | cut -d' ' -f1)
+          [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::No checksum in release $tag."; exit 1; }
+          npx wrangler deploy --config wrangler.provisioner.jsonc \
+            --var "KSEF_RELEASE_URL:https://github.com/$GH_REPO/releases/download/$tag/ksef-worker.json" \
+            --var "KSEF_RELEASE_SHA256:$sha"
+
   marketplace:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: release
